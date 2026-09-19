@@ -1,3 +1,4 @@
 build.sh 0 1 0
 run_debug.sh 0 2 4
+run_isa.sh 0 56 0
 run_rvfi.sh 0 2 0
