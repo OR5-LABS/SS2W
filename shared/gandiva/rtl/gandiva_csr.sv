@@ -111,6 +111,13 @@ module gandiva_csr
   wire is_pmpaddr = (csr_addr[11:4] == 8'h3B);                 // 0x3B0..0x3BF
   wire is_pmpcfg  = (csr_addr[11:2] == 10'h0E8);               // 0x3A0..0x3A3
 
+  // mstatus.MPP is WARL: the only legal values are the privilege modes this
+  // core implements (M always, U when U_MODE). An unsupported encoding — S on
+  // every AstraV core — must not stick, or software probing for S mode by
+  // writing MPP and reading it back concludes S exists (riscv-tests
+  // rv32mi/illegal does exactly that and then runs S-mode code).
+  wire [1:0] mpp_legal = (U_MODE && csr_wdata[12:11] == 2'b00) ? 2'b00 : 2'b11;
+
   // misa is supplied by the MISA_VAL parameter (per-core true ISA advertisement).
 
   // hoisted const part-selects (must be continuous assigns under iverilog 12)
@@ -247,7 +254,7 @@ module gandiva_csr
           mseccfg[2] <= csr_wdata[2];                // RLB
         end
         else unique case (csr_addr)
-          CSR_MSTATUS  : mstatus  <= csr_wdata;
+          CSR_MSTATUS  : mstatus  <= {csr_wdata[XLEN-1:13], mpp_legal, csr_wdata[10:0]};
           CSR_MIE      : mie      <= csr_wdata;
           CSR_MTVEC    : mtvec    <= csr_wdata;
           CSR_MSCRATCH : mscratch <= csr_wdata;

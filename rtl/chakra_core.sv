@@ -97,8 +97,9 @@ module chakra_core
   // Branch-predictor sizing (gshare BHT + direct-mapped BTB + RAS). Default ON;
   // set BPRED=0 for the static predict-not-taken baseline. A misprediction is
   // always corrected by the X-stage redirect below, so the predictor is a pure
-  // performance optimization — architectural results are identical either way
-  // (proven by unchanged official compliance, 61/61).
+  // performance optimization — architectural results are identical either way:
+  // ./run_isa.sh gives 56 passed / 0 failed with BPRED=1 and with BPRED=0, and
+  // ./run_tests.sh passes in both configurations.
   localparam bit          BPRED    = 1'b1;
   localparam int unsigned BHT_BITS = 8;    // 2^8 = 256 2-bit gshare counters
   localparam int unsigned BTB_BITS = 6;    // 2^6 = 64 direct-mapped BTB entries
