@@ -2,7 +2,7 @@
 # Build & run Chakra (dual-issue superscalar RV32IM). Usage: ./build.sh [sim|clean]
 set -euo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl; ACTION="${1:-sim}"
+G=shared/three_sipp_esr/rtl; ACTION="${1:-sim}"
 PYTHON="${PYTHON:-python3}"
 if [[ "$ACTION" == "clean" ]]; then rm -rf sim obj_dir programs/build build/logs *.vcd; echo Cleaned; exit 0; fi
 mkdir -p sim programs/build build/logs

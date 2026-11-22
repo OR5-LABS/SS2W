@@ -1,10 +1,10 @@
 /*
- * dhry_port.c — Bare-metal RISC-V port for the Setu SoC.
+ * dhry_port.c — Bare-metal RISC-V port for the Three-SIPP-EN SoC.
  *
  * Provides:
  *   uart_putc()   — write one byte to the UART TX register (monitored by tb_setu)
  *   dhr_printf()  — minimal printf (int, char, string via uart_putc)
- *   read_mtime()  — synthetic timer for Setu (no CSRs / no CLINT)
+ *   read_mtime()  — synthetic timer for Three-SIPP-EN (no CSRs / no CLINT)
  *   strcpy/strcmp/memset/memcpy — minimal freestanding libc stubs
  */
 #include "dhry.h"

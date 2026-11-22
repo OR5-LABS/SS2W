@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build_dhrystone.sh — compile Dhrystone 2.1 for Setu simulation.
+# build_dhrystone.sh — compile Dhrystone 2.1 for Three-SIPP-EN simulation.
 # Usage: ./build_dhrystone.sh [NUMBER_OF_RUNS]
 set -euo pipefail
 cd "$(dirname "$0")"

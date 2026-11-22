@@ -23,7 +23,7 @@ fi
 GCC="${GCC:-${PFX}riscv64-unknown-elf-gcc}"
 OBJCOPY="${OBJCOPY:-${PFX}riscv64-unknown-elf-objcopy}"
 PYTHON="${PYTHON:-python3}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 CMP=third_party/compliance; ENV=$CMP/env_p
 SUITES="${*:-rv32ui rv32um rv32mi}"
 OUT=build/isa

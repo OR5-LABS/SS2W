@@ -49,7 +49,7 @@ module gandiva_csr
   // A programmable counter counts when its mhpmeventN selector matches an event
   // that is occurring this cycle. ev_cycle is implicitly always high (free-run).
   // Plain inputs (tie 0 if unused) — cores that share this leaf cell but don't
-  // drive HPM events (kavacha/takshaka/agni/chakra/sharanga) leave them unconnected,
+  // drive HPM events (mist_es/three_sipp_esr/mist_fe/chakra/mist_ep1) leave them unconnected,
   // exactly like irq_* below. (No SV default-port value: sv2v emits those as regs,
   // which yosys rejects as "input port declared as register" and blocks synthesis.)
   input  logic              ev_branch,     // a branch retired
@@ -113,7 +113,7 @@ module gandiva_csr
 
   // mstatus.MPP is WARL: the only legal values are the privilege modes this
   // core implements (M always, U when U_MODE). An unsupported encoding — S on
-  // every AstraV core — must not stick, or software probing for S mode by
+  // every OR5 core — must not stick, or software probing for S mode by
   // writing MPP and reading it back concludes S exists (riscv-tests
   // rv32mi/illegal does exactly that and then runs S-mode code).
   wire [1:0] mpp_legal = (U_MODE && csr_wdata[12:11] == 2'b00) ? 2'b00 : 2'b11;

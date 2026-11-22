@@ -2,7 +2,7 @@
 # Build & run the Chakra RVFI self-checking testbench (dual-channel superscalar).
 set -euo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 MODE="${1:-pos}"
 PYTHON="${PYTHON:-python3}"
 mkdir -p sim programs/build build/logs
