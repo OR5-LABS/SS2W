@@ -5,7 +5,7 @@
 // delegation, trap_vector with weak mtvec_handler/stvec_handler hooks) and
 // the same privilege set-up (RVTEST_RV32U/RV64U tests run in U-mode where the
 // core has one, RVTEST_RV64S in S-mode, RVTEST_RV64M in M-mode, via mret).
-// It started as the equivalent file in the Trishul repository (same family).
+// It started as the equivalent file in the Five-SIPP-AF repository (same family).
 //
 // Chakra-specific changes:
 //   * RV32: the image is linked at 0x8000_0000 (see link.ld) and the result is

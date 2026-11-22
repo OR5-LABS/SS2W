@@ -2,7 +2,7 @@
 # Build & run the Chakra RISC-V Debug-Module testbench (-DRISCV_DEBUG) under Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 mkdir -p sim build/logs
 echo "Compiling (RISCV_DEBUG)..."
 if [ ! -f sim/tb_chakra_debug ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_chakra_debug 2>/dev/null)" ]; then

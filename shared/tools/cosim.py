@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Co-simulation harness: diff the Gandiva RTL retire trace against the
+"""Co-simulation harness: diff the Three-SIPP-ESR RTL retire trace against the
 golden RV32IM ISA model, instruction by instruction.
 
-  python tools/cosim.py --hex astrav-cores/gandiva/programs/build/smoke.hex \
-      --sim astrav-cores/gandiva/sim/tb_gandiva
+  python tools/cosim.py --hex or5-cores/three_sipp_esr/programs/build/smoke.hex \
+      --sim or5-cores/three_sipp_esr/sim/tb_gandiva
 
 Exit code 0 = traces match (RTL is ISA-correct); non-zero = mismatch.
 """

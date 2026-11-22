@@ -1,7 +1,7 @@
 // ============================================================================
 // chakra_core.sv — RV32IM 2-way IN-ORDER SUPERSCALAR, PIPELINED (F | X | W).
 //
-// Chakra ("Vishnu's discus") is the AstraV family's superscalar throughput
+// Chakra ("Vishnu's discus") is the OR5 family's superscalar throughput
 // class — the archetype of Western Digital SweRV EH1 (dual-issue in-order).
 // v2 re-hosts dual-issue on a real 3-stage pipeline (was a multi-cycle base,
 // which capped it below the scalar cores). Now it fetches an aligned pair every
@@ -19,7 +19,7 @@
 // (B.rd==A.rd), and A is not a multi-cycle M op. Lane A never depends on B (B is
 // younger). If A redirects (taken branch/jump/trap), B is squashed. In-order
 // issue + in-order retire => the retire stream is exact program order, verified
-// by the SAME golden co-simulation as every other AstraV core.
+// by the SAME golden co-simulation as every other OR5 core.
 // ============================================================================
 `include "gandiva_pkg.sv"
 
@@ -171,7 +171,7 @@ module chakra_core
   // branch/jal already resolves. The prediction (taken? + target + GHR
   // snapshot) rides the F/X register to X, where a mismatch against the actual
   // next-PC triggers the existing redirect (flush + refetch) — so results stay
-  // exact. HALFWORD-GRANULAR indexing (pc[1] included) mirrors gandiva: with
+  // exact. HALFWORD-GRANULAR indexing (pc[1] included) mirrors three_sipp_esr: with
   // RVC a 4-byte branch can sit at a 2-byte-aligned PC, so pc[1] must be in the
   // index or a neighbouring op aliases the branch's entry.
   // ==========================================================================
