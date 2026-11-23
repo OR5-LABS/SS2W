@@ -3,7 +3,7 @@
 // Given a decoded branch op and the two (already-forwarded) operands, decides
 // whether the branch is taken. Purely combinational.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_branch
   import gandiva_pkg::*;

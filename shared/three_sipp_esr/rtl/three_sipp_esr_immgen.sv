@@ -4,7 +4,7 @@
 // combinational; reused by every OR5 core so the sign-extension logic lives
 // in exactly one place.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_immgen
   import gandiva_pkg::*;

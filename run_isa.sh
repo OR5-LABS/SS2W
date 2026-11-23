@@ -47,7 +47,7 @@ if [ ! -f sim/tb_chakra_isa ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_cha
   verilator --binary -j 0 \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" \
     "$G/gandiva_immgen.sv" "$G/gandiva_branch.sv" "$G/gandiva_rvc.sv" \
     rtl/chakra_regfile.sv rtl/chakra_core.sv tb/chakra_isa_soc.sv tb/tb_chakra_isa.sv \
     --top-module tb_chakra_isa --prefix Vtb_chakra_isa -o ../sim/tb_chakra_isa \

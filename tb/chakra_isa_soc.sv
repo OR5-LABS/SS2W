@@ -11,7 +11,7 @@
 // Chakra fetches an aligned instruction pair every cycle, so the fetch port
 // returns word@pc and word@pc+4 from the same RAM.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module chakra_isa_soc
   import gandiva_pkg::*;

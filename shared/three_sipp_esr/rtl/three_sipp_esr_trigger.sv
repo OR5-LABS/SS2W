@@ -32,7 +32,7 @@
 //   [1]     store   (fire on store to tdata2)
 //   [0]     load    (fire on load from tdata2)
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_trigger
   import gandiva_pkg::*;

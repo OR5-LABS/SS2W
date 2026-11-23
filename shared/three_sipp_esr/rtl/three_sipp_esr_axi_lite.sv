@@ -20,7 +20,7 @@
 //   * AR/R for reads; RRESP/BRESP captured (OKAY expected).
 //   * All master-driven *VALID signals hold stable until the matching *READY.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_axi_lite
   import gandiva_pkg::*;
