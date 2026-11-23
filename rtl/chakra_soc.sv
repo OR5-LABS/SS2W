@@ -2,7 +2,7 @@
 // chakra_soc.sv — SoC for the dual-issue Chakra core. Provides a 2-word
 // instruction fetch (word@pc and word@pc+4) and a single data port.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module chakra_soc
   import gandiva_pkg::*;

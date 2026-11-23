@@ -5,7 +5,7 @@
 // plus a trap interface used by the EX stage. Implements the minimal M-mode
 // register set needed to take ECALL/EBREAK/illegal traps and return via MRET.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_csr
   import gandiva_pkg::*;

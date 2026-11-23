@@ -7,7 +7,7 @@
 // and Three-SIPP-ESR all instantiate it (MIST-FE/Pinaka wrap it with their extension
 // decode). Behaviour is byte-identical to the original inline decoders.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_decode
   import gandiva_pkg::*;

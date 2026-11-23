@@ -12,7 +12,7 @@
 // 6 Hamming check bits (distinct nonzero, non-power-of-2 column codes per data
 // bit) + 1 overall parity = 7 ECC bits per 32-bit word.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_regfile_ecc
   import gandiva_pkg::*;

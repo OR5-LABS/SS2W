@@ -21,7 +21,7 @@
 // issue + in-order retire => the retire stream is exact program order, verified
 // by the SAME golden co-simulation as every other OR5 core.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module chakra_core
   import gandiva_pkg::*;

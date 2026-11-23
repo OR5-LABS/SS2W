@@ -12,7 +12,7 @@
 // public `imem` array. Functional model: combinational memory; the FPGA
 // targets (see fpga/) wrap registered BRAM around the same core.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_soc
   import gandiva_pkg::*;

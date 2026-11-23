@@ -3,7 +3,7 @@
 // dual-issue superscalar Chakra core. x0 reads as zero. Two simultaneous writes
 // to different registers are supported (the core forbids same-rd dual-issue).
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module chakra_regfile
   import gandiva_pkg::*;

@@ -12,7 +12,7 @@
 // Authored from scratch for the OR5 family. No code shared with five_sipp_es/
 // five_sipp_af — this is the clean, independently-verified baseline.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_core
   import gandiva_pkg::*;

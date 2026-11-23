@@ -1,7 +1,7 @@
 // ============================================================================
 // gandiva_alu.sv — Combinational RV32I ALU.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_alu
   import gandiva_pkg::*;

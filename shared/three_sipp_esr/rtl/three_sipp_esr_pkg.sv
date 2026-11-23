@@ -1,5 +1,5 @@
 // ============================================================================
-// gandiva_pkg.sv — Shared types & constants for the Three-SIPP-ESR RV32IM core.
+// three_sipp_esr_pkg.sv — Shared types & constants for the Three-SIPP-ESR RV32IM core.
 //
 // Three-SIPP-ESR ("Arjuna's divine bow") is the clean, golden-co-simulated reference
 // member of the OR5 RISC-V family. RV32IM, 5-stage in-order, machine-mode.

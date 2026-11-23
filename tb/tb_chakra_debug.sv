@@ -22,7 +22,7 @@
 // Prints DEBUG: PASS / DEBUG: FAIL.
 // ============================================================================
 `timescale 1ns/1ps
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module tb_chakra_debug;
   import gandiva_pkg::*;

@@ -3,7 +3,7 @@
 // Two async read ports, one sync write port. Write-first transparency is
 // handled by forwarding in the core, not here.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module gandiva_regfile
   import gandiva_pkg::*;

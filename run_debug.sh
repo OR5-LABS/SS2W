@@ -9,7 +9,7 @@ if [ ! -f sim/tb_chakra_debug ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_c
   verilator --binary -j 0 -DRISCV_DEBUG \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" \
     "$G/gandiva_immgen.sv" "$G/gandiva_branch.sv" "$G/gandiva_rvc.sv" \
     rtl/chakra_regfile.sv rtl/chakra_core.sv tb/tb_chakra_debug.sv \
     --top-module tb_chakra_debug --prefix Vtb_chakra_debug -o ../sim/tb_chakra_debug
