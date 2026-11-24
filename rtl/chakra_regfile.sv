@@ -6,7 +6,7 @@
 `include "three_sipp_esr_pkg.sv"
 
 module chakra_regfile
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 (
   input  logic            clk,
   // lane A reads

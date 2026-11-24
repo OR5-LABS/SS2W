@@ -14,7 +14,7 @@
 `include "three_sipp_esr_pkg.sv"
 
 module chakra_isa_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned RAM_WORDS = 16384,                  // 64 KB
   parameter logic [XLEN-1:0] BASE   = 32'h8000_0000,

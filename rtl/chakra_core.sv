@@ -24,7 +24,7 @@
 `include "three_sipp_esr_pkg.sv"
 
 module chakra_core
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
 )(
@@ -126,7 +126,7 @@ module chakra_core
   wire [31:0] f_word = pc[1] ? {imem_rdata2[15:0], imem_rdata[31:16]} : imem_rdata;
   // decompress the halfword at PC
   wire [31:0] c_i0_exp; wire c_i0_comp, c_i0_ill;
-  gandiva_rvc u_rvc0 (.instr16(f_i0h), .instr32(c_i0_exp),
+  three_sipp_esr_rvc u_rvc0 (.instr16(f_i0h), .instr32(c_i0_exp),
                       .is_compressed(c_i0_comp), .decomp_illegal(c_i0_ill));
   // i0 = expanded compressed (illegal comp -> 0 so the base decoder traps) or the
   // 32-bit word; its length steers the PC advance.
@@ -337,7 +337,7 @@ module chakra_core
   wire [4:0] ars1=fx_i0[19:15], ars2=fx_i0[24:20], ard=fx_i0[11:7];
   wire [4:0] ashamt=fx_i0[24:20]; wire [11:0] asys=fx_i0[31:20];
   logic [XLEN-1:0] aimm_i,aimm_s,aimm_b,aimm_u,aimm_j,a_imm;
-  gandiva_immgen u_imm_a (.instr(fx_i0),
+  three_sipp_esr_immgen u_imm_a (.instr(fx_i0),
     .imm_i(aimm_i),.imm_s(aimm_s),.imm_b(aimm_b),.imm_u(aimm_u),.imm_j(aimm_j));
 
   wire [4:0] brs1=fx_i1[19:15], brs2=fx_i1[24:20], brd=fx_i1[11:7], bshamt=fx_i1[24:20];
@@ -455,13 +455,13 @@ module chakra_core
   // lane A datapath (forwarded operands)
   wire [XLEN-1:0] a_alu_a = a_use_pc?fx_pc:op1a;
   wire [XLEN-1:0] a_alu_b = a_use_imm?a_imm:op2a;
-  logic [XLEN-1:0] a_alu_y; gandiva_alu u_alua(.op(a_alu_op),.a(a_alu_a),.b(a_alu_b),.y(a_alu_y));
+  logic [XLEN-1:0] a_alu_y; three_sipp_esr_alu u_alua(.op(a_alu_op),.a(a_alu_a),.b(a_alu_b),.y(a_alu_y));
   logic a_brtaken;
-  gandiva_branch u_br_a (.br_op(a_br_op), .a(op1a), .b(op2a), .taken(a_brtaken));
+  three_sipp_esr_branch u_br_a (.br_op(a_br_op), .a(op1a), .b(op2a), .taken(a_brtaken));
 
   // multiply/divide (lane A only; stalls the pipeline)
   logic md_busy,md_done,md_inflight; logic [XLEN-1:0] md_result;
-  gandiva_muldiv u_md(.clk(clk),.rst(rst),
+  three_sipp_esr_muldiv u_md(.clk(clk),.rst(rst),
     .start(fx_valid && a_is_md && !md_inflight && !md_busy),
     .op(a_md_op),.a(op1a),.b(op2a),.busy(md_busy),.done(md_done),.result(md_result));
   assign md_stall = fx_valid && a_is_md && !md_done;
@@ -498,7 +498,7 @@ module chakra_core
 
   wire commitA = fx_valid && !md_stall && !mem_beat_stall;  // lane A retires next cycle
 
-  gandiva_csr u_csr(.clk(clk),.rst(rst),.csr_addr(asys),.csr_rdata(csr_rdata),
+  three_sipp_esr_csr u_csr(.clk(clk),.rst(rst),.csr_addr(asys),.csr_rdata(csr_rdata),
     .csr_we(commitA&&a_csr_do_write&&!a_trap),.csr_wdata(a_csrwval),
     .trap_set(commitA&&a_trap),.trap_cause(a_cause),.trap_epc(fx_pc),.trap_tval(a_illegal_eff?fx_i0:32'b0),
     .mret(commitA&&a_mret),.retire(commitA),.trap_interrupt(1'b0),
@@ -597,7 +597,7 @@ module chakra_core
   wire b_is_lui=(bop==OP_LUI);
   wire b_is_auipc=(bop==OP_AUIPC);
   logic [XLEN-1:0] bimm_i,bimm_s,bimm_b,bimm_u,bimm_j;
-  gandiva_immgen u_imm_b (.instr(fx_i1),
+  three_sipp_esr_immgen u_imm_b (.instr(fx_i1),
     .imm_i(bimm_i),.imm_s(bimm_s),.imm_b(bimm_b),.imm_u(bimm_u),.imm_j(bimm_j));
   logic [XLEN-1:0] b_imm; alu_op_e b_alu_op; logic b_use_pc,b_use_imm;
   always_comb begin
@@ -619,7 +619,7 @@ module chakra_core
   end
   wire [XLEN-1:0] b_alu_a=b_use_pc?(fx_pc+32'd4):op1b;
   wire [XLEN-1:0] b_alu_b=b_use_imm?b_imm:op2b;
-  logic [XLEN-1:0] b_alu_y; gandiva_alu u_alub(.op(b_alu_op),.a(b_alu_a),.b(b_alu_b),.y(b_alu_y));
+  logic [XLEN-1:0] b_alu_y; three_sipp_esr_alu u_alub(.op(b_alu_op),.a(b_alu_a),.b(b_alu_b),.y(b_alu_y));
 
   wire commitB = fx_valid && fx_pair && !md_stall && !mem_beat_stall && !a_redirect;  // squash B if A redirects
 

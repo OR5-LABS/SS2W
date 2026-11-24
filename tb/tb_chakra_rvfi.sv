@@ -22,7 +22,7 @@ module tb_chakra_rvfi;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
-  // retire trace ports (unused here; RVFI is read hierarchically like tb_gandiva_rvfi)
+  // retire trace ports (unused here; RVFI is read hierarchically like tb_three_sipp_esr_rvfi)
   logic rAv,rArw,rBv,rBrw; logic [4:0] rArd,rBrd;
   logic [31:0] rApc,rAin,rAval,rBpc,rBin,rBval;
 

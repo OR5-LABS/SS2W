@@ -3,7 +3,7 @@
 golden RV32IM ISA model, instruction by instruction.
 
   python tools/cosim.py --hex or5-cores/three_sipp_esr/programs/build/smoke.hex \
-      --sim or5-cores/three_sipp_esr/sim/tb_gandiva
+      --sim or5-cores/three_sipp_esr/sim/tb_three_sipp_esr
 
 Exit code 0 = traces match (RTL is ISA-correct); non-zero = mismatch.
 """

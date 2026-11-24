@@ -25,7 +25,7 @@
 `include "three_sipp_esr_pkg.sv"
 
 module tb_chakra_debug;
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
