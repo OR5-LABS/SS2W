@@ -30,6 +30,7 @@
 | **Debug** | RISC-V Abstract Command Debug Port (`-DRISCV_DEBUG`) |
 | **Formal** | Dual-channel RISC-V Formal Interface (`-DRISCV_FORMAL`) |
 | **Simulator** | Verilator 5.0+ |
+| **Target FPGA** | Digilent Arty A7-100T (`xc7a100tcsg324-1`) |
 
 ---
 
@@ -42,6 +43,22 @@
 - **Hardware Misalignment Support**: Automatically resolves misaligned load and store memory accesses across consecutive bus cycles without raising exceptions.
 - **Hardware CSR & Performance Counters**: `mcycle`, `mcycleh`, `minstret`, and `minstreth` counters.
 - **Integrated RVFI & Debug**: Built-in dual-channel formal interface verification and abstract register/memory debug interface.
+
+---
+
+## Resource Utilization
+
+Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
+
+| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Chakra Core (OOC)** | **9,933** | 9,829 | 104 | **3,031** | **12** | **0** | **15.7%** |
+
+- **Target Device**: Digilent Arty A7-100T (`xc7a100tcsg324-1`)
+- **Slice LUTs**: 9,933 (9,829 Logic, 104 Memory / LUTRAM) — 15.7% utilization (out of 63,400)
+- **Flip-Flops (Registers)**: 3,031
+- **DSP Slices (DSP48E1)**: 12
+- **Block RAM**: 0 BRAM
 
 ---
 
@@ -69,6 +86,7 @@ Detailed results and compiler options: **[benchmarks.md](benchmarks.md)**
 | **Verilator** | 5.0 or later | Cycle-accurate C++ simulation model |
 | **Python** | 3.10 or later | Test assembly & smoke hex generation |
 | **RISC-V GCC** | `riscv64-unknown-elf-*` or `riscv-none-elf-*` | Bare-metal benchmark & ISA test compilation |
+| **Vivado (Optional)** | 2023.2 or later | FPGA synthesis & implementation on Arty A7-100T |
 
 ---
 
