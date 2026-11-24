@@ -2,7 +2,7 @@
 // gandiva_rvc.sv — RV32C 16-bit → 32-bit instruction expander (combinational)
 // ============================================================================
 
-`default_nettype none
+// `default_nettype none
 
 module gandiva_rvc (
   input  logic [15:0] instr16,
