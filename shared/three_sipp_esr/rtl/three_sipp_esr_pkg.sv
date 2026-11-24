@@ -5,10 +5,10 @@
 // member of the OR5 RISC-V family. RV32IM, 5-stage in-order, machine-mode.
 // Authored from scratch as the family's verified baseline.
 // ============================================================================
-`ifndef GANDIVA_PKG_SV
-`define GANDIVA_PKG_SV
+`ifndef THREE_SIPP_ESR_PKG_SV
+`define THREE_SIPP_ESR_PKG_SV
 
-package gandiva_pkg;
+package three_sipp_esr_pkg;
 
   // ---- Word geometry -------------------------------------------------------
   localparam int unsigned XLEN = 32;
@@ -114,6 +114,6 @@ package gandiva_pkg;
   localparam logic [11:0] CSR_MARCHID  = 12'hF12;
   localparam logic [11:0] CSR_MHARTID  = 12'hF14;
 
-endpackage : gandiva_pkg
+endpackage : three_sipp_esr_pkg
 
 `endif

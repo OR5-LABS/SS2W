@@ -83,7 +83,7 @@ void *memcpy(void *dst, const void *src, size_t n) {
     return dst;
 }
 
-/* Console output via UART register at 0x10000000 (monitored by tb_setu) */
+/* Console output via UART register at 0x10000000 (monitored by tb_chakra) */
 void uart_send_char(char c) {
     volatile uint32_t *uart = (volatile uint32_t *)0x10000000;
     *uart = (uint32_t)(unsigned char)c;

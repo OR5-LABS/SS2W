@@ -1,5 +1,5 @@
 // ============================================================================
-// gandiva_axi_lite.sv — AXI4-Lite MASTER bridge for the Three-SIPP-ESR data port.
+// three_sipp_esr_axi_lite.sv — AXI4-Lite MASTER bridge for the Three-SIPP-ESR data port.
 //
 // Every commercial RISC-V core ships a standard bus. This wrapper adapts a
 // simple request/response memory interface (the same addr/wdata/byte-strobe
@@ -9,7 +9,7 @@
 // WSTRB byte strobes. One outstanding transaction at a time (AXI4-Lite allows
 // this) — simple, correct, and directly synthesizable onto an AXI fabric.
 //
-// OPTIONAL: this is a standalone leaf cell. The existing non-AXI gandiva_soc and
+// OPTIONAL: this is a standalone leaf cell. The existing non-AXI three_sipp_esr_soc and
 // the compliance path never instantiate it, so they are byte-for-byte unchanged.
 // A design that wants an AXI bus wraps the core's dmem port with this bridge
 // (drive req_valid on dmem_re|dmem_we, hold the core until req_ready+rsp_valid).
@@ -22,8 +22,8 @@
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module gandiva_axi_lite
-  import gandiva_pkg::*;
+module three_sipp_esr_axi_lite
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned ADDR_W = 32,
   parameter int unsigned DATA_W = 32

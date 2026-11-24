@@ -11,7 +11,7 @@ This directory contains the CoreMark benchmark ported to the **Three-SIPP-EN** S
   - UART Console: `0x10000000`
 - **Timing**:
   Three-SIPP-EN is a streamlined packet-plane core without CSRs or a CLINT timer. Timing is handled synthetically in `core_portme.c` to satisfy the CoreMark reporting requirements without divide-by-zero.
-- **Console Output**: Characters written to `0x10000000` are captured by the testbench (`tb_setu.sv`) and printed to stdout.
+- **Console Output**: Characters written to `0x10000000` are captured by the testbench (`tb_chakra.sv`) and printed to stdout.
 
 ## Running CoreMark
 

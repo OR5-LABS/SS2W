@@ -31,9 +31,9 @@ mkdir -p "$OUT" sim
 
 declare -A SKIP=(
   [rv32mi/breakpoint]="needs the Sdtrig debug triggers (tselect/tdata1/tdata2); Chakra implements the RISC-V debug halt/abstract-command port but no trigger module"
-  [rv32mi/pmpaddr]="needs PMP; Chakra instantiates gandiva_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers)"
+  [rv32mi/pmpaddr]="needs PMP; Chakra instantiates three_sipp_esr_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers)"
   [rv32mi/zicntr]="needs the unprivileged Zicntr counters (cycle/time/instret) and mcounteren; Chakra implements the machine-mode counters only, and has no time CSR"
-  [rv32mi/instret_overflow]="needs a writable minstret that can be preloaded near overflow; gandiva_csr's minstret is free-running and read-only to software"
+  [rv32mi/instret_overflow]="needs a writable minstret that can be preloaded near overflow; three_sipp_esr_csr's minstret is free-running and read-only to software"
   [rv32mi/csr]="needs U-mode (misa[U], mstatus.MPP=U, counter enables) and the S-mode CSRs; Chakra is machine-mode only (U_MODE=0)"
   [rv32mi/ma_addr]="needs address-misaligned load/store exceptions; Chakra completes misaligned accesses in hardware (two bus beats), which the ISA allows, so it never raises cause 4/6"
   [rv32mi/lh-misaligned]="same as rv32mi/ma_addr: Chakra completes misaligned loads in hardware instead of trapping"
@@ -47,8 +47,8 @@ if [ ! -f sim/tb_chakra_isa ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_cha
   verilator --binary -j 0 \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
-    "$G/three_sipp_esr_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_csr.sv" \
-    "$G/gandiva_immgen.sv" "$G/gandiva_branch.sv" "$G/gandiva_rvc.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_rvc.sv" \
     rtl/chakra_regfile.sv rtl/chakra_core.sv tb/chakra_isa_soc.sv tb/tb_chakra_isa.sv \
     --top-module tb_chakra_isa --prefix Vtb_chakra_isa -o ../sim/tb_chakra_isa \
     > "$OUT/compile.log" 2>&1

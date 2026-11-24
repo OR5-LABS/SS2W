@@ -11,7 +11,7 @@ This directory contains the Dhrystone 2.1 benchmark ported to the **Three-SIPP-E
   - UART Console: `0x10000000`
 - **Timing**:
   Three-SIPP-EN has no CSRs and no CLINT timer. Timing is handled synthetically in `dhry_port.c` via `read_mtime()` to avoid divide-by-zero during reporting.
-- **Console Output**: Characters written to `0x10000000` are captured by the testbench (`tb_setu.sv`) and printed to stdout.
+- **Console Output**: Characters written to `0x10000000` are captured by the testbench (`tb_chakra.sv`) and printed to stdout.
 
 ## Running Dhrystone
 
