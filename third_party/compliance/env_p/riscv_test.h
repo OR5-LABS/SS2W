@@ -1,5 +1,5 @@
 // riscv_test.h -- riscv-tests "p" (physical memory, no virtual memory)
-// environment, adapted for the Chakra ISA-test SoC.  Structure and semantics
+// environment, adapted for the SS2W ISA-test SoC.  Structure and semantics
 // follow riscv-test-env/p/riscv_test.h (BSD license, see ../riscv-tests/LICENSE):
 // the same reset sequence (clear x1-x31, satp=0, open PMP entry 0, no
 // delegation, trap_vector with weak mtvec_handler/stvec_handler hooks) and
@@ -7,14 +7,14 @@
 // core has one, RVTEST_RV64S in S-mode, RVTEST_RV64M in M-mode, via mret).
 // It started as the equivalent file in the Five-SIPP-AF repository (same family).
 //
-// Chakra-specific changes:
+// SS2W-specific changes:
 //   * RV32: the image is linked at 0x8000_0000 (see link.ld) and the result is
 //     written with a 32-bit sw instead of sd.
 //   * Results go to the ISA-test SoC's memory-mapped tohost register at
-//     0x2000_0000 (which tb/tb_chakra_isa.sv watches) instead of a tohost
+//     0x2000_0000 (which tb/tb_ss2w_isa.sv watches) instead of a tohost
 //     symbol polled by a host.  PASS writes 1, FAIL writes (TESTNUM<<1)|1,
 //     an unexpected trap writes TESTNUM|1337.
-//   * Chakra is machine-mode only (no U/S privilege, no satp, no PMP), so the
+//   * SS2W is machine-mode only (no U/S privilege, no satp, no PMP), so the
 //     satp/PMP/delegation set-up below writes CSRs the core does not implement;
 //     those writes are ignored.  Tests that need those features are reported as
 //     SKIP by run_isa.sh with the reason, never silently dropped.
@@ -23,7 +23,7 @@
 
 #include "encoding.h"
 
-#define CHAKRA_TOHOST 0x20000000
+#define SS2W_TOHOST 0x20000000
 
 //-----------------------------------------------------------------------
 // Begin Macro
@@ -169,8 +169,8 @@ handle_exception:                                                       \
         /* some unhandlable exception occurred */                       \
   1:    ori TESTNUM, TESTNUM, 1337;                                     \
   write_tohost:                                                         \
-        /* Chakra: 32-bit store to the SoC tohost register */           \
-        li t5, CHAKRA_TOHOST;                                           \
+        /* SS2W: 32-bit store to the SoC tohost register */           \
+        li t5, SS2W_TOHOST;                                           \
         sw TESTNUM, 0(t5);                                              \
         j write_tohost;                                                 \
 reset_vector:                                                           \

@@ -1,7 +1,7 @@
 // ============================================================================
-// chakra_core.sv — RV32IM 2-way IN-ORDER SUPERSCALAR, PIPELINED (F | X | W).
+// ss2w_core.sv — RV32IM 2-way IN-ORDER SUPERSCALAR, PIPELINED (F | X | W).
 //
-// Chakra ("Vishnu's discus") is the OR5 family's superscalar throughput
+// SS2W ("Vishnu's discus") is the OR5 family's superscalar throughput
 // class — the archetype of Western Digital SweRV EH1 (dual-issue in-order).
 // v2 re-hosts dual-issue on a real 3-stage pipeline (was a multi-cycle base,
 // which capped it below the scalar cores). Now it fetches an aligned pair every
@@ -23,7 +23,7 @@
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module chakra_core
+module ss2w_core
   import three_sipp_esr_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
@@ -63,7 +63,7 @@ module chakra_core
 `endif
 `ifdef RISCV_FORMAL
   // ---- RVFI retirement port: 2 in-order channels (A = older, B = younger) ----
-  // Standard riscv-formal per-channel shape. Chakra retires up to 2 ops/cycle
+  // Standard riscv-formal per-channel shape. SS2W retires up to 2 ops/cycle
   // (lane A then lane B in program order); channel A carries lane A, channel B
   // carries lane B. rvfi_order is a single monotonic counter incremented by the
   // number of ops actually retired that cycle: order[A]=N, order[B]=N+1.
@@ -361,7 +361,7 @@ module chakra_core
   wire [4:0]      rf_waa  = xwA_rd;
   wire [XLEN-1:0] rf_wda  = wA_val;
 `endif
-  chakra_regfile u_rf(.clk(clk),
+  ss2w_regfile u_rf(.clk(clk),
     .ra1a(rf_ra1a),.ra2a(ars2),.rd1a(ard1),.rd2a(ard2),
     .ra1b(brs1),.ra2b(brs2),.rd1b(brd1),.rd2b(brd2),
     .wea(rf_wea),.web(wB_we),.waa(rf_waa),.wab(xwB_rd),.wda(rf_wda),.wdb(wB_val));

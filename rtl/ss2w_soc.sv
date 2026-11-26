@@ -1,10 +1,10 @@
 // ============================================================================
-// chakra_soc.sv — SoC for the dual-issue Chakra core. Provides a 2-word
+// ss2w_soc.sv — SoC for the dual-issue SS2W core. Provides a 2-word
 // instruction fetch (word@pc and word@pc+4) and a single data port.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module chakra_soc
+module ss2w_soc
   import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
@@ -25,7 +25,7 @@ module chakra_soc
   logic [XLEN-1:0] iaddr, irdata, irdata2, daddr, dwdata, drdata;
   logic dre,dwe; logic [3:0] dbe;
 
-  chakra_core u_core(.clk(clk),.rst(rst),
+  ss2w_core u_core(.clk(clk),.rst(rst),
     .imem_addr(iaddr),.imem_rdata(irdata),.imem_rdata2(irdata2),
     .dmem_addr(daddr),.dmem_re(dre),.dmem_we(dwe),.dmem_be(dbe),.dmem_wdata(dwdata),.dmem_rdata(drdata),
     .retA_valid(retA_valid),.retA_pc(retA_pc),.retA_instr(retA_instr),

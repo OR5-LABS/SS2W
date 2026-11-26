@@ -1,11 +1,11 @@
 // ============================================================================
-// chakra_regfile.sv — 32x32 register file with 4 read + 2 write ports, for the
-// dual-issue superscalar Chakra core. x0 reads as zero. Two simultaneous writes
+// ss2w_regfile.sv — 32x32 register file with 4 read + 2 write ports, for the
+// dual-issue superscalar SS2W core. x0 reads as zero. Two simultaneous writes
 // to different registers are supported (the core forbids same-rd dual-issue).
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module chakra_regfile
+module ss2w_regfile
   import three_sipp_esr_pkg::*;
 (
   input  logic            clk,

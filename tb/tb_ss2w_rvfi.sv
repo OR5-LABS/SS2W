@@ -1,9 +1,9 @@
 // ============================================================================
-// tb_chakra_rvfi.sv — self-checking RVFI testbench for the 2-way in-order
-// superscalar Chakra core. Compile with -DRISCV_FORMAL so chakra_core exposes
+// tb_ss2w_rvfi.sv — self-checking RVFI testbench for the 2-way in-order
+// superscalar SS2W core. Compile with -DRISCV_FORMAL so ss2w_core exposes
 // its two RVFI channels (index 0 = lane A / older, index 1 = lane B / younger).
 //
-//   vvp sim/tb_chakra_rvfi +IMEM=programs/build/smoke.hex
+//   vvp sim/tb_ss2w_rvfi +IMEM=programs/build/smoke.hex
 //
 // Checks the core riscv-formal invariants over a real program run, walking the
 // two RVFI channels in program order (A then B) each cycle:
@@ -18,7 +18,7 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_chakra_rvfi;
+module tb_ss2w_rvfi;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
@@ -26,7 +26,7 @@ module tb_chakra_rvfi;
   logic rAv,rArw,rBv,rBrw; logic [4:0] rArd,rBrd;
   logic [31:0] rApc,rAin,rAval,rBpc,rBin,rBval;
 
-  chakra_soc dut(.clk(clk),.rst(rst),.tohost(tohost),.tohost_we(tohost_we),
+  ss2w_soc dut(.clk(clk),.rst(rst),.tohost(tohost),.tohost_we(tohost_we),
     .retA_valid(rAv),.retA_pc(rApc),.retA_instr(rAin),.retA_rd_we(rArw),.retA_rd(rArd),.retA_val(rAval),
     .retB_valid(rBv),.retB_pc(rBpc),.retB_instr(rBin),.retB_rd_we(rBrw),.retB_rd(rBrd),.retB_val(rBval));
 
@@ -46,7 +46,7 @@ module tb_chakra_rvfi;
   logic        prev_trap = 1'b0;
 
   // Fetch the instruction word that the program image holds at a byte address.
-  // Mirrors chakra_soc's imem indexing (word-addressed, halfword-granular PC).
+  // Mirrors ss2w_soc's imem indexing (word-addressed, halfword-granular PC).
   function automatic [31:0] imem_word_at(input [31:0] byte_pc);
     integer widx;
     widx = byte_pc[31:2];

@@ -1,6 +1,6 @@
 // ============================================================================
-// tb_chakra_debug.sv — self-checking RISC-V Debug-Module testbench for the
-// dual-issue superscalar Chakra core (drain-to-halt, no JTAG TAP: the TB drives
+// tb_ss2w_debug.sv — self-checking RISC-V Debug-Module testbench for the
+// dual-issue superscalar SS2W core (drain-to-halt, no JTAG TAP: the TB drives
 // the core's dbg_* abstract-command port directly).
 //
 // Sequence:
@@ -24,7 +24,7 @@
 `timescale 1ns/1ps
 `include "three_sipp_esr_pkg.sv"
 
-module tb_chakra_debug;
+module tb_ss2w_debug;
   import three_sipp_esr_pkg::*;
 
   logic clk = 1'b0; always #5 clk = ~clk;
@@ -46,7 +46,7 @@ module tb_chakra_debug;
   logic [XLEN-1:0] dbg_ar_wdata, dbg_ar_rdata;
   logic            dbg_ar_done;
 
-  chakra_core dut (
+  ss2w_core dut (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata), .imem_rdata2(imem_rdata2),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

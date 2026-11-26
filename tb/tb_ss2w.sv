@@ -1,17 +1,17 @@
 // ============================================================================
-// tb_chakra.sv — Self-checking TB for the dual-issue Chakra superscalar.
+// tb_ss2w.sv — Self-checking TB for the dual-issue SS2W superscalar.
 // Prints lane-A then lane-B retires (program order) under +TRACE for cosim.
 // Also reports dual-issue rate. tohost: 1=PASS, else FAIL.
 // ============================================================================
 `timescale 1ns/1ps
-module tb_chakra;
+module tb_ss2w;
   logic clk=0; always #5 clk=~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rAv,rArw,rBv,rBrw; logic [4:0] rArd,rBrd;
   logic [31:0] rApc,rAin,rAval,rBpc,rBin,rBval;
 
-  chakra_soc dut(.clk(clk),.rst(rst),.tohost(tohost),.tohost_we(tohost_we),
+  ss2w_soc dut(.clk(clk),.rst(rst),.tohost(tohost),.tohost_we(tohost_we),
     .retA_valid(rAv),.retA_pc(rApc),.retA_instr(rAin),.retA_rd_we(rArw),.retA_rd(rArd),.retA_val(rAval),
     .retB_valid(rBv),.retB_pc(rBpc),.retB_instr(rBin),.retB_rd_we(rBrw),.retB_rd(rBrd),.retB_val(rBval));
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Chakra
+# SS2W
 
 **High-Throughput 2-Way In-Order Superscalar RV32IM RISC-V Core**
 
@@ -14,7 +14,7 @@
 
 ---
 
-**Chakra** is a dual-issue in-order superscalar 32-bit RISC-V processor core written in synthesizable SystemVerilog. It achieves high instruction throughput via a dual-issue pipeline (Lane A full-execution + Lane B ALU) while maintaining a compact footprint and zero third-party RTL dependencies.
+**SS2W** is a dual-issue in-order superscalar 32-bit RISC-V processor core written in synthesizable SystemVerilog. It achieves high instruction throughput via a dual-issue pipeline (Lane A full-execution + Lane B ALU) while maintaining a compact footprint and zero third-party RTL dependencies.
 
 ---
 
@@ -52,7 +52,7 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 
 | Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Chakra Core (OOC)** | **9,933** | 9,829 | 104 | **3,031** | **12** | **0** | **15.7%** |
+| **SS2W Core (OOC)** | **9,933** | 9,829 | 104 | **3,031** | **12** | **0** | **15.7%** |
 
 - **Target Device**: Digilent Arty A7-100T (`xc7a100tcsg324-1`)
 - **Slice LUTs**: 9,933 (9,829 Logic, 104 Memory / LUTRAM) — 15.7% utilization (out of 63,400)
@@ -120,11 +120,11 @@ Verification matrix and test status details: **[tests.md](tests.md)**
 ## Repository Structure
 
 ```text
-chakra/
+ss2w/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (untouched)
-│   ├── chakra_core.sv          # 2-way superscalar core
-│   ├── chakra_regfile.sv       # Multi-port register file
-│   └── chakra_soc.sv           # Unified SoC wrapper with IMEM/DRAM/tohost
+│   ├── ss2w_core.sv          # 2-way superscalar core
+│   ├── ss2w_regfile.sv       # Multi-port register file
+│   └── ss2w_soc.sv           # Unified SoC wrapper with IMEM/DRAM/tohost
 ├── shared/three_sipp_esr/rtl/         # Shared Three-SIPP-ESR sub-modules (untouched)
 ├── tb/                         # Testbenches (Verilator-compatible)
 ├── coremark/                   # Bare-metal CoreMark 1.0 suite
@@ -141,4 +141,4 @@ chakra/
 
 ## License
 
-Chakra is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+SS2W is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Directed branch-heavy benchmark for measuring Chakra's branch predictor.
+"""Directed branch-heavy benchmark for measuring SS2W's branch predictor.
 
 Hand-assembled RV32IM (reuses the smoke encoders). The workload is a nested
 loop that repeatedly calls a leaf function; the inner loop back-edge is a

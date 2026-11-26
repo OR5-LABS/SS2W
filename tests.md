@@ -1,6 +1,6 @@
-# Verification & Test Report — chakra
+# Verification & Test Report — ss2w
 
-**Core Identity:** chakra — High-Throughput 2-Way In-Order Dual-Issue Superscalar RV32IM Core  
+**Core Identity:** ss2w — High-Throughput 2-Way In-Order Dual-Issue Superscalar RV32IM Core  
 **Target Architecture:** `RV32IM + Zicsr`  
 **Pipeline Microarchitecture:** 6-Stage Dual-Issue In-Order Superscalar Pipeline (Fetch, Pre-decode, Decode/Issue, Execute, Mem, Writeback)  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
@@ -51,16 +51,16 @@ Tests skipped by the test harness represent documented microarchitectural design
 
 | Test Name | Reason for Exclusion / Architectural Profile Scope |
 | :--- | :--- |
-| `rv32mi/breakpoint` | needs the Sdtrig debug triggers (tselect/tdata1/tdata2); Chakra implements the RISC-V debug halt/abstract-command port but no trigger module |
-| `rv32mi/csr` | needs U-mode (misa[U], mstatus.MPP=U, counter enables) and the S-mode CSRs; Chakra is machine-mode only (U_MODE=0) |
+| `rv32mi/breakpoint` | needs the Sdtrig debug triggers (tselect/tdata1/tdata2); SS2W implements the RISC-V debug halt/abstract-command port but no trigger module |
+| `rv32mi/csr` | needs U-mode (misa[U], mstatus.MPP=U, counter enables) and the S-mode CSRs; SS2W is machine-mode only (U_MODE=0) |
 | `rv32mi/instret_overflow` | needs a writable minstret that can be preloaded near overflow; three_sipp_esr_csr's minstret is free-running and read-only to software |
-| `rv32mi/lh-misaligned` | Chakra completes misaligned loads in hardware instead of trapping |
-| `rv32mi/lw-misaligned` | Chakra completes misaligned loads in hardware instead of trapping |
-| `rv32mi/ma_addr` | needs address-misaligned load/store exceptions; Chakra completes misaligned accesses in hardware (two bus beats), which the ISA allows, so it never raises cause 4/6 |
-| `rv32mi/pmpaddr` | needs PMP; Chakra instantiates three_sipp_esr_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers) |
-| `rv32mi/sh-misaligned` | Chakra completes misaligned stores in hardware instead of trapping |
-| `rv32mi/sw-misaligned` | Chakra completes misaligned stores in hardware instead of trapping |
-| `rv32mi/zicntr` | needs the unprivileged Zicntr counters (cycle/time/instret) and mcounteren; Chakra implements the machine-mode counters only, and has no time CSR |
+| `rv32mi/lh-misaligned` | SS2W completes misaligned loads in hardware instead of trapping |
+| `rv32mi/lw-misaligned` | SS2W completes misaligned loads in hardware instead of trapping |
+| `rv32mi/ma_addr` | needs address-misaligned load/store exceptions; SS2W completes misaligned accesses in hardware (two bus beats), which the ISA allows, so it never raises cause 4/6 |
+| `rv32mi/pmpaddr` | needs PMP; SS2W instantiates three_sipp_esr_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers) |
+| `rv32mi/sh-misaligned` | SS2W completes misaligned stores in hardware instead of trapping |
+| `rv32mi/sw-misaligned` | SS2W completes misaligned stores in hardware instead of trapping |
+| `rv32mi/zicntr` | needs the unprivileged Zicntr counters (cycle/time/instret) and mcounteren; SS2W implements the machine-mode counters only, and has no time CSR |
 
 ---
 
