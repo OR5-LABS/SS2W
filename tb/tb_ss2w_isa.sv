@@ -1,6 +1,6 @@
 // ============================================================================
-// tb_chakra_isa.sv — testbench for the official riscv-tests (see run_isa.sh).
-// Loads a test image into the unified RAM of chakra_isa_soc, runs it, and
+// tb_ss2w_isa.sv — testbench for the official riscv-tests (see run_isa.sh).
+// Loads a test image into the unified RAM of ss2w_isa_soc, runs it, and
 // prints exactly one verdict line:
 //   ISA: PASS                     tohost == 1
 //   ISA: FAIL (test N)            tohost == (TESTNUM<<1)|1 from RVTEST_FAIL
@@ -9,13 +9,13 @@
 // +TRACE=1 prints each retired instruction (both lanes, program order).
 // ============================================================================
 `timescale 1ns/1ps
-module tb_chakra_isa;
+module tb_ss2w_isa;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rAv, rBv; logic [31:0] rApc, rAin, rBpc, rBin;
 
-  chakra_isa_soc dut (.clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
+  ss2w_isa_soc dut (.clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retA_valid(rAv), .retA_pc(rApc), .retA_instr(rAin),
     .retB_valid(rBv), .retB_pc(rBpc), .retB_instr(rBin));
 

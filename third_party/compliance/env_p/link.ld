@@ -1,6 +1,6 @@
-/* Chakra adaptation of riscv-tests env/p/link.ld: everything is linked at
+/* SS2W adaptation of riscv-tests env/p/link.ld: everything is linked at
    0x8000_0000, the reset PC of the ISA-test SoC, whose single unified RAM
-   holds code and data together (see tb/chakra_isa_soc.sv). */
+   holds code and data together (see tb/ss2w_isa_soc.sv). */
 OUTPUT_ARCH( "riscv" )
 ENTRY(_start)
 

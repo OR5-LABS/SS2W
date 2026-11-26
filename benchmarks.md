@@ -1,6 +1,6 @@
-# Benchmark Reports — Chakra
+# Benchmark Reports — SS2W
 
-Detailed results from running CoreMark 1.0 and Dhrystone 2.1 on the **Chakra** 2-way in-order superscalar RV32IM processor core. Measurements are taken in cycle-accurate Verilator simulation at a 50 MHz equivalent clock.
+Detailed results from running CoreMark 1.0 and Dhrystone 2.1 on the **SS2W** 2-way in-order superscalar RV32IM processor core. Measurements are taken in cycle-accurate Verilator simulation at a 50 MHz equivalent clock.
 
 ---
 

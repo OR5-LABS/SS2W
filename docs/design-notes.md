@@ -1,7 +1,7 @@
-# Chakra — dual-issue superscalar RV32IM core
+# SS2W — dual-issue superscalar RV32IM core
 
 The OR5 family's **superscalar throughput class** — the archetype of Western
-Digital's SweRV EH1 (2-way in-order superscalar). Chakra fetches an aligned
+Digital's SweRV EH1 (2-way in-order superscalar). SS2W fetches an aligned
 instruction *pair* every cycle and issues **both** when it is safe to do so,
 retiring up to 2 instructions per cycle (CPI < 1) on independent code.
 
@@ -22,7 +22,7 @@ Lane B issues together with Lane A **iff** all hold:
 
 Otherwise Lane B re-issues as the next cycle's Lane A. Issue and retire are both
 in program order, so the **retire stream is identical to a scalar core's** —
-which means Chakra is verified by the *same* golden co-simulation as every other
+which means SS2W is verified by the *same* golden co-simulation as every other
 OR5 core, with zero changes.
 
 ## Verification & result
@@ -35,18 +35,18 @@ OR5 core, with zero changes.
   (vs 431 for the single-issue multi-cycle MIST-ES on the same program), a
   direct, measured demonstration of superscalar throughput.
 
-A 4-read / 2-write register file (`chakra_regfile.sv`) feeds the two lanes; the
+A 4-read / 2-write register file (`ss2w_regfile.sv`) feeds the two lanes; the
 two ALUs and the MUL/DIV + CSR units are the shared family leaf cells.
 
 ## Files
 ```
-rtl/chakra_regfile.sv  32×32 regfile, 4 read + 2 write ports
-rtl/chakra_core.sv     dual-issue control + lane A (full) + lane B (ALU)
-rtl/chakra_soc.sv      SoC with 2-word instruction fetch
+rtl/ss2w_regfile.sv  32×32 regfile, 4 read + 2 write ports
+rtl/ss2w_core.sv     dual-issue control + lane A (full) + lane B (ALU)
+rtl/ss2w_soc.sv      SoC with 2-word instruction fetch
 ```
 
 ## Roadmap to full out-of-order
-Chakra v1 is in-order superscalar. The path to a BOOM/CVA6-class **out-of-order**
+SS2W v1 is in-order superscalar. The path to a BOOM/CVA6-class **out-of-order**
 core (register renaming + reorder buffer + reservation stations) is captured in
 [../../docs/ROADMAP.md](../../docs/ROADMAP.md) and the `riscv-superscalar-ooo-cores`
 skill.

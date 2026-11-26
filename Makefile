@@ -1,5 +1,5 @@
 # ============================================================================
-# Chakra Top-Level Makefile
+# SS2W Top-Level Makefile
 # ============================================================================
 
 SHELL := /usr/bin/env bash
@@ -39,7 +39,7 @@ clean:
 	rm -f dhrystone/src/*.elf dhrystone/src/*.bin dhrystone/src/*.hex dhrystone/src/*.log
 
 help:
-	@echo "Chakra Build System"
+	@echo "SS2W Build System"
 	@echo "Targets:"
 	@echo "  make sim        - Run baseline smoke test in Verilator"
 	@echo "  make bench      - Run CoreMark and Dhrystone benchmarks"

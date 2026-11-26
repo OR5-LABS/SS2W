@@ -1,19 +1,19 @@
 // ============================================================================
-// chakra_isa_soc.sv — test-only SoC for the OFFICIAL riscv-tests (run_isa.sh).
+// ss2w_isa_soc.sv — test-only SoC for the OFFICIAL riscv-tests (run_isa.sh).
 //
 // The official tests link code and data together into one read/write memory
 // (see third_party/compliance/env_p/link.ld), which the product SoC
-// (rtl/chakra_soc.sv) does not provide: there instructions live in a separate
-// read-only IMEM. So this harness wraps the unmodified chakra_core in a single
+// (rtl/ss2w_soc.sv) does not provide: there instructions live in a separate
+// read-only IMEM. So this harness wraps the unmodified ss2w_core in a single
 // unified RAM at 0x8000_0000 (= the reset PC) plus the memory-mapped tohost
 // register at 0x2000_0000 that the environment writes its verdict to.
 //
-// Chakra fetches an aligned instruction pair every cycle, so the fetch port
+// SS2W fetches an aligned instruction pair every cycle, so the fetch port
 // returns word@pc and word@pc+4 from the same RAM.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
-module chakra_isa_soc
+module ss2w_isa_soc
   import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned RAM_WORDS = 16384,                  // 64 KB
@@ -31,7 +31,7 @@ module chakra_isa_soc
   logic [XLEN-1:0] iaddr, irdata, irdata2, daddr, dwdata, drdata;
   logic dre, dwe; logic [3:0] dbe;
 
-  chakra_core #(.RESET_PC(BASE)) u_core (
+  ss2w_core #(.RESET_PC(BASE)) u_core (
     .clk(clk), .rst(rst),
     .imem_addr(iaddr), .imem_rdata(irdata), .imem_rdata2(irdata2),
     .dmem_addr(daddr), .dmem_re(dre), .dmem_we(dwe), .dmem_be(dbe),

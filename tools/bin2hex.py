@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Convert a little-endian flat binary into one-32-bit-word-per-line hex for
-$readmemh (the layout tb_chakra_isa.sv loads). Usage: bin2hex.py in.bin out.hex"""
+$readmemh (the layout tb_ss2w_isa.sv loads). Usage: bin2hex.py in.bin out.hex"""
 import sys
 
 data = open(sys.argv[1], "rb").read()

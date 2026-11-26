@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & run the Chakra RVFI self-checking testbench (dual-channel superscalar).
+# Build & run the SS2W RVFI self-checking testbench (dual-channel superscalar).
 set -euo pipefail
 cd "$(dirname "$0")"
 G=shared/three_sipp_esr/rtl
@@ -8,23 +8,23 @@ PYTHON="${PYTHON:-python3}"
 mkdir -p sim programs/build build/logs
 "$PYTHON" programs/build_smoke.py
 echo "Compiling (RISCV_FORMAL)..."
-if [ ! -f sim/tb_chakra_rvfi ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_chakra_rvfi 2>/dev/null)" ]; then
+if [ ! -f sim/tb_ss2w_rvfi ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_ss2w_rvfi 2>/dev/null)" ]; then
   verilator --binary -j 0 -DRISCV_FORMAL \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
     "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" \
     "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_rvc.sv" \
-    rtl/chakra_regfile.sv rtl/chakra_core.sv rtl/chakra_soc.sv tb/tb_chakra_rvfi.sv \
-    --top-module tb_chakra_rvfi --prefix Vtb_chakra_rvfi -o ../sim/tb_chakra_rvfi
+    rtl/ss2w_regfile.sv rtl/ss2w_core.sv rtl/ss2w_soc.sv tb/tb_ss2w_rvfi.sv \
+    --top-module tb_ss2w_rvfi --prefix Vtb_ss2w_rvfi -o ../sim/tb_ss2w_rvfi
 fi
 LOG=build/logs/rvfi-$MODE.log
 set +e
 if [[ "$MODE" == "neg" ]]; then
   echo "Running NEGATIVE CONTROL (expect RVFI: FAIL)..."
-  ./sim/tb_chakra_rvfi +IMEM=programs/build/smoke.hex +CORRUPT=1 2>&1 | tee "$LOG"
+  ./sim/tb_ss2w_rvfi +IMEM=programs/build/smoke.hex +CORRUPT=1 2>&1 | tee "$LOG"
 else
   echo "Running RVFI checker (expect RVFI: PASS)..."
-  ./sim/tb_chakra_rvfi +IMEM=programs/build/smoke.hex 2>&1 | tee "$LOG"
+  ./sim/tb_ss2w_rvfi +IMEM=programs/build/smoke.hex 2>&1 | tee "$LOG"
 fi
 sim_rc=${PIPESTATUS[0]}
 set -e

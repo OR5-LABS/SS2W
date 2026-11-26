@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_isa.sh -- build & run the OFFICIAL riscv-tests on Chakra under Verilator.
+# run_isa.sh -- build & run the OFFICIAL riscv-tests on SS2W under Verilator.
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -30,29 +30,29 @@ OUT=build/isa
 mkdir -p "$OUT" sim
 
 declare -A SKIP=(
-  [rv32mi/breakpoint]="needs the Sdtrig debug triggers (tselect/tdata1/tdata2); Chakra implements the RISC-V debug halt/abstract-command port but no trigger module"
-  [rv32mi/pmpaddr]="needs PMP; Chakra instantiates three_sipp_esr_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers)"
-  [rv32mi/zicntr]="needs the unprivileged Zicntr counters (cycle/time/instret) and mcounteren; Chakra implements the machine-mode counters only, and has no time CSR"
+  [rv32mi/breakpoint]="needs the Sdtrig debug triggers (tselect/tdata1/tdata2); SS2W implements the RISC-V debug halt/abstract-command port but no trigger module"
+  [rv32mi/pmpaddr]="needs PMP; SS2W instantiates three_sipp_esr_csr with PMP_REGIONS=0 (no pmpcfg/pmpaddr registers)"
+  [rv32mi/zicntr]="needs the unprivileged Zicntr counters (cycle/time/instret) and mcounteren; SS2W implements the machine-mode counters only, and has no time CSR"
   [rv32mi/instret_overflow]="needs a writable minstret that can be preloaded near overflow; three_sipp_esr_csr's minstret is free-running and read-only to software"
-  [rv32mi/csr]="needs U-mode (misa[U], mstatus.MPP=U, counter enables) and the S-mode CSRs; Chakra is machine-mode only (U_MODE=0)"
-  [rv32mi/ma_addr]="needs address-misaligned load/store exceptions; Chakra completes misaligned accesses in hardware (two bus beats), which the ISA allows, so it never raises cause 4/6"
-  [rv32mi/lh-misaligned]="same as rv32mi/ma_addr: Chakra completes misaligned loads in hardware instead of trapping"
-  [rv32mi/lw-misaligned]="same as rv32mi/ma_addr: Chakra completes misaligned loads in hardware instead of trapping"
-  [rv32mi/sh-misaligned]="same as rv32mi/ma_addr: Chakra completes misaligned stores in hardware instead of trapping"
-  [rv32mi/sw-misaligned]="same as rv32mi/ma_addr: Chakra completes misaligned stores in hardware instead of trapping"
+  [rv32mi/csr]="needs U-mode (misa[U], mstatus.MPP=U, counter enables) and the S-mode CSRs; SS2W is machine-mode only (U_MODE=0)"
+  [rv32mi/ma_addr]="needs address-misaligned load/store exceptions; SS2W completes misaligned accesses in hardware (two bus beats), which the ISA allows, so it never raises cause 4/6"
+  [rv32mi/lh-misaligned]="same as rv32mi/ma_addr: SS2W completes misaligned loads in hardware instead of trapping"
+  [rv32mi/lw-misaligned]="same as rv32mi/ma_addr: SS2W completes misaligned loads in hardware instead of trapping"
+  [rv32mi/sh-misaligned]="same as rv32mi/ma_addr: SS2W completes misaligned stores in hardware instead of trapping"
+  [rv32mi/sw-misaligned]="same as rv32mi/ma_addr: SS2W completes misaligned stores in hardware instead of trapping"
 )
 
-echo "== Compiling tb_chakra_isa with Verilator =="
-if [ ! -f sim/tb_chakra_isa ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_chakra_isa 2>/dev/null)" ]; then
+echo "== Compiling tb_ss2w_isa with Verilator =="
+if [ ! -f sim/tb_ss2w_isa ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_ss2w_isa 2>/dev/null)" ]; then
   verilator --binary -j 0 \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
     "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" \
     "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_rvc.sv" \
-    rtl/chakra_regfile.sv rtl/chakra_core.sv tb/chakra_isa_soc.sv tb/tb_chakra_isa.sv \
-    --top-module tb_chakra_isa --prefix Vtb_chakra_isa -o ../sim/tb_chakra_isa \
+    rtl/ss2w_regfile.sv rtl/ss2w_core.sv tb/ss2w_isa_soc.sv tb/tb_ss2w_isa.sv \
+    --top-module tb_ss2w_isa --prefix Vtb_ss2w_isa -o ../sim/tb_ss2w_isa \
     > "$OUT/compile.log" 2>&1
-  if [ ! -x sim/tb_chakra_isa ]; then
+  if [ ! -x sim/tb_ss2w_isa ]; then
     echo "verilator failed (see $OUT/compile.log)"; exit 1
   fi
 fi
@@ -79,7 +79,7 @@ for d in $SUITES; do
       printf "  %-20s FAIL [build error, see %s]\n" "$d/$t" "$OUT/$d-$t.cc.log"
       fail=$((fail+1)); failed="$failed $d/$t"; continue
     fi
-    res=$(./sim/tb_chakra_isa "+HEX=$OUT/$d-$t.hex" 2>&1); vrc=$?
+    res=$(./sim/tb_ss2w_isa "+HEX=$OUT/$d-$t.hex" 2>&1); vrc=$?
     echo "$res" > "$OUT/$d-$t.sim.log"
     if [ "$vrc" -eq 0 ] && echo "$res" | grep -q '^ISA: PASS$'; then
       printf "  %-20s PASS\n" "$d/$t"; pass=$((pass+1))
@@ -100,7 +100,7 @@ cp "$OUT/rv64ui-add-neg.S" "$OUT/neg/rv64ui/add.S"
 cp "$CMP/riscv-tests/isa/rv32ui/add.S" "$OUT/neg/rv32ui/add.S"
 if ! cmp -s "$OUT/rv64ui-add-neg.S" "$CMP/riscv-tests/isa/rv64ui/add.S" &&
    build_one neg add "$OUT/neg/rv32ui/add.S"; then
-  ./sim/tb_chakra_isa "+HEX=$OUT/neg-add.hex" > "$OUT/neg-add.sim.log" 2>&1
+  ./sim/tb_ss2w_isa "+HEX=$OUT/neg-add.hex" > "$OUT/neg-add.sim.log" 2>&1
   grep -q '^ISA: FAIL (test 2)$' "$OUT/neg-add.sim.log" && neg_ok=1
 fi
 if [ $neg_ok = 1 ]; then

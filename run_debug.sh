@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Build & run the Chakra RISC-V Debug-Module testbench (-DRISCV_DEBUG) under Verilator.
+# Build & run the SS2W RISC-V Debug-Module testbench (-DRISCV_DEBUG) under Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
 G=shared/three_sipp_esr/rtl
 mkdir -p sim build/logs
 echo "Compiling (RISCV_DEBUG)..."
-if [ ! -f sim/tb_chakra_debug ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_chakra_debug 2>/dev/null)" ]; then
+if [ ! -f sim/tb_ss2w_debug ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_ss2w_debug 2>/dev/null)" ]; then
   verilator --binary -j 0 -DRISCV_DEBUG \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
     "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" \
     "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_rvc.sv" \
-    rtl/chakra_regfile.sv rtl/chakra_core.sv tb/tb_chakra_debug.sv \
-    --top-module tb_chakra_debug --prefix Vtb_chakra_debug -o ../sim/tb_chakra_debug
+    rtl/ss2w_regfile.sv rtl/ss2w_core.sv tb/tb_ss2w_debug.sv \
+    --top-module tb_ss2w_debug --prefix Vtb_ss2w_debug -o ../sim/tb_ss2w_debug
 fi
 
 status=0
@@ -20,7 +20,7 @@ run_phase() {
   local name="$1" expect="$2"; shift 2
   local log="build/logs/debug-$name.log"
   set +e
-  ./sim/tb_chakra_debug "$@" 2>&1 | tee "$log"
+  ./sim/tb_ss2w_debug "$@" 2>&1 | tee "$log"
   local rc=${PIPESTATUS[0]}
   set -e
   if [[ "$rc" -ne 0 ]]; then echo "  [$name] sim exited $rc"; status=1; return; fi
