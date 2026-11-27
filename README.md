@@ -66,10 +66,10 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 
 Measured in cycle-accurate Verilator simulation and bare-metal execution on physical FPGA silicon targeting the **Digilent Arty A7-100T** (`xc7a100tcsg324-1`).
 
-| Benchmark | Simulation (Verilator) | FPGA (Arty A7-100T @ 50 MHz) |
+| Benchmark | Simulation (Verilator) | FPGA (Arty A7-100T @ 25 MHz) |
 | :--- | :--- | :--- |
-| **CoreMark 1.0** (10 iterations) | **3.78 CoreMark/MHz** (264,100 cycles/iter, 780,331 dual-issued pairs, CRC Validated) | **3.78 CoreMark/MHz** (189.0 CoreMark) |
-| **Dhrystone 2.1** (1,000 runs) | **1.48 DMIPS/MHz** (399 cycles/run, 114,707 dual-issued pairs, 129,855 Dhrystones/sec @ 50 MHz) | **1.48 DMIPS/MHz** (73.91 DMIPS) |
+| **CoreMark 1.0** (10 iterations) | **3.78 CoreMark/MHz** (264,100 cycles/iter, 780,331 dual-issued pairs, CRC Validated) | **3.78 CoreMark/MHz** (94.66 CoreMark, 2,640,982 cycles, CRC Validated) |
+| **Dhrystone 2.1** (1,000 runs) | **1.48 DMIPS/MHz** (399 cycles/run, 114,707 dual-issued pairs, 129,855 Dhrystones/sec @ 50 MHz) | **1.478 DMIPS/MHz** (36.954 DMIPS, 64,929 Dhrystones/sec @ 25 MHz) |
 
 ```bash
 # Run CoreMark simulation
