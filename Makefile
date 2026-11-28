@@ -5,7 +5,7 @@
 SHELL := /usr/bin/env bash
 PYTHON ?= python3
 
-.PHONY: all sim bench coremark dhrystone test isa debug rvfi clean help
+.PHONY: all sim bench coremark dhrystone test isa arch debug rvfi clean help
 
 all: sim
 
@@ -25,6 +25,9 @@ test:
 
 isa:
 	./run_isa.sh
+
+arch:
+	./build.sh arch
 
 debug:
 	./run_debug.sh

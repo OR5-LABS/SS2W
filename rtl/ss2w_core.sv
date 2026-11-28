@@ -500,7 +500,7 @@ module ss2w_core
 
   three_sipp_esr_csr u_csr(.clk(clk),.rst(rst),.csr_addr(asys),.csr_rdata(csr_rdata),
     .csr_we(commitA&&a_csr_do_write&&!a_trap),.csr_wdata(a_csrwval),
-    .trap_set(commitA&&a_trap),.trap_cause(a_cause),.trap_epc(fx_pc),.trap_tval(a_illegal_eff?fx_i0:32'b0),
+    .trap_set(commitA&&a_trap),.trap_cause(a_cause),.trap_epc(fx_pc),.trap_tval(a_illegal_eff?fx_i0:(a_ebreak?fx_pc:32'b0)),
     .mret(commitA&&a_mret),.retire(commitA),.trap_interrupt(1'b0),
     .irq_timer(1'b0),.irq_soft(1'b0),.irq_ext(1'b0),.irq_req(),.irq_cause(),
     .mtvec_o(mtvec_w),.mepc_o(mepc_w));
@@ -530,7 +530,9 @@ module ss2w_core
   wire            a_cf_redir  = BPRED ? (a_is_cf && (a_cf_next != a_pred_next))
                                       : a_cf_taken;
 
-  wire a_redirect = commitA && (a_trap | a_mret | a_cf_redir);
+  // FENCE.I (OP_FENCE, funct3=001): flush younger fetched instructions and refetch pc+4
+  wire a_fencei = (aop==OP_FENCE) && (af3==3'b001);
+  wire a_redirect = commitA && (a_trap | a_mret | a_cf_redir | a_fencei);
   logic [XLEN-1:0] a_target;
   always_comb begin
     if      (a_trap) a_target = mtvec_w;
@@ -886,8 +888,8 @@ module ss2w_core
   assign rvfi_ixl      [0] = 2'b01;
   assign rvfi_rs1_addr [0] = xwA_rs1a;
   assign rvfi_rs2_addr [0] = xwA_rs2a;
-  assign rvfi_rs1_rdata[0] = xwA_rs1v;
-  assign rvfi_rs2_rdata[0] = xwA_rs2v;
+  assign rvfi_rs1_rdata[0] = (xwA_rs1a == 5'd0) ? 32'd0 : xwA_rs1v;   // RVFI: x0 reads as 0
+  assign rvfi_rs2_rdata[0] = (xwA_rs2a == 5'd0) ? 32'd0 : xwA_rs2v;   // RVFI: x0 reads as 0
   assign rvfi_rd_addr  [0] = wA_we ? xwA_rd  : 5'd0;
   assign rvfi_rd_wdata [0] = wA_we ? wA_val  : 32'd0;
   assign rvfi_pc_rdata [0] = xwA_pc;
@@ -909,8 +911,8 @@ module ss2w_core
   assign rvfi_ixl      [1] = 2'b01;
   assign rvfi_rs1_addr [1] = xwB_rs1a;
   assign rvfi_rs2_addr [1] = xwB_rs2a;
-  assign rvfi_rs1_rdata[1] = xwB_rs1v;
-  assign rvfi_rs2_rdata[1] = xwB_rs2v;
+  assign rvfi_rs1_rdata[1] = (xwB_rs1a == 5'd0) ? 32'd0 : xwB_rs1v;   // RVFI: x0 reads as 0
+  assign rvfi_rs2_rdata[1] = (xwB_rs2a == 5'd0) ? 32'd0 : xwB_rs2v;   // RVFI: x0 reads as 0
   assign rvfi_rd_addr  [1] = wB_we ? xwB_rd : 5'd0;
   assign rvfi_rd_wdata [1] = wB_we ? wB_val : 32'd0;
   assign rvfi_pc_rdata [1] = xwB_pc;
