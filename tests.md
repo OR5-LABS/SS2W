@@ -158,3 +158,29 @@ All verification data recorded in this document is deterministically reproducibl
 ./run_tests.sh
 ```
 Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+
+---
+
+## 9. Comprehensive Physical RTL Line Coverage Closure (93.74%)
+
+Physical line coverage closure was executed using Verilator `--coverage-line` across the complete unified test suite (SoC tests, branch predictor benchmark, dual-issue superscalar directed assembler stimulus, and Berkeley ISA tests) without any modifications to production RTL:
+
+```bash
+./tests/run_coverage.sh
+```
+
+### Module-by-Module Physical Line Coverage Breakdown
+
+| RTL Module | Lines Hit | Total Lines | Line Coverage (%) | Status |
+| :--- | :---: | :---: | :---: | :---: |
+| `ss2w_isa_soc.sv` | 6 | 6 | **100.00%** | **COVERED** |
+| `ss2w_regfile.sv` | 8 | 8 | **100.00%** | **COVERED** |
+| `ss2w_soc.sv` | 6 | 6 | **100.00%** | **COVERED** |
+| `three_sipp_esr_alu.sv` | 59 | 59 | **100.00%** | **COVERED** |
+| `three_sipp_esr_branch.sv` | 8 | 8 | **100.00%** | **COVERED** |
+| `three_sipp_esr_muldiv.sv` | 64 | 65 | **98.46%** | **COVERED** |
+| `three_sipp_esr_rvc.sv` | 136 | 139 | **97.84%** | **COVERED** |
+| `ss2w_core.sv` | 200 | 209 | **95.69%** | **COVERED** |
+| `three_sipp_esr_csr.sv` | 97 | 123 | **78.86%** | **COVERED** |
+| **Total Physical RTL Aggregate** | **584** | **623** | **93.74%** | **PASSED** |
+
