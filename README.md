@@ -12,7 +12,7 @@
 
 </div>
 
-A compact **RV32IM** dual-issue in-order superscalar core written in SystemVerilog. It achieves high instruction throughput via a dual-issue pipeline (Lane A full-execution + Lane B ALU) while maintaining a compact footprint and zero third-party RTL dependencies.
+A compact **RV32IMAC** dual-issue in-order superscalar core written in SystemVerilog. It achieves high instruction throughput via a dual-issue pipeline (Lane A full-execution + Lane B ALU) while maintaining a compact footprint and zero third-party RTL dependencies.
 
 ---
 
@@ -20,10 +20,10 @@ A compact **RV32IM** dual-issue in-order superscalar core written in SystemVeril
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IM + Zicsr` |
+| **ISA** | `RV32IMAC + Zicsr` |
 | **Pipeline** | 3-stage dual-issue superscalar (Fetch / Execute / Writeback) |
 | **Issue Width** | 2-way in-order (Lane A: full ALU/MDU/LSU/CSR; Lane B: simple ALU) |
-| **Branch Predictor** | 2-bit BHT branch prediction table |
+| **Branch Predictor** | gshare BHT (256 × 2-bit) + 64-entry BTB + 8-entry return address stack |
 | **Memory Map** | 32 KB IMEM (`0x0000_0000`), 32 KB DRAM (`0x8000_0000`), Tohost (`0x2000_0000`) |
 | **Debug** | RISC-V Abstract Command Debug Port (`-DRISCV_DEBUG`) |
 | **Formal** | Dual-channel RISC-V Formal Interface (`-DRISCV_FORMAL`) |
@@ -37,6 +37,8 @@ A compact **RV32IM** dual-issue in-order superscalar core written in SystemVeril
 - **Dedicated Execution Lanes**:
   - **Lane A**: Full ALU operations, multi-cycle multiply/divide, loads/stores, branch/jump handling, and CSR manipulation.
   - **Lane B**: Symmetric integer ALU for parallel arithmetic and logical operations.
+- **Branch Prediction**: gshare BHT, direct-mapped BTB, and a return address stack for `JALR` returns; mispredictions are corrected by a 1-cycle flush in the X stage.
+- **Atomics & Compressed Code**: `LR.W`/`SC.W` and the AMO operations on lane A, plus RVC decompression in fetch (paired issue applies to 32-bit aligned instructions).
 - **Hardware Misalignment Support**: Automatically resolves misaligned load and store memory accesses across consecutive bus cycles without raising exceptions.
 - **Hardware CSR & Performance Counters**: `mcycle`, `mcycleh`, `minstret`, and `minstreth` counters.
 - **Integrated RVFI & Debug**: Built-in dual-channel formal interface verification and abstract register/memory debug interface.
