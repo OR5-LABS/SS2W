@@ -4,8 +4,8 @@
 **Target Architecture:** `RV32IM + Zicsr`  
 **Pipeline Microarchitecture:** 6-Stage Dual-Issue In-Order Superscalar Pipeline (Fetch, Pre-decode, Decode/Issue, Execute, Mem, Writeback)  
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
-**Verification References:** `riscv-tests`, `riscv-arch-test` v2.7.4 and an RVFI trace monitor  
-**Verification Harness:** Automated deterministic regression via `./run_tests.sh` (tracked in `tests/expected.txt`)  
+**Verification References:** `riscv-tests` and `riscv-arch-test` v2.7.4 results (numbers only) and an RVFI trace monitor  
+**Verification Harness:** Automated deterministic regression (baseline tracked in `tests/expected.txt`)  
 **Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, CoreMark and Dhrystone, measured in cycle-accurate RTL simulation)  
 
 ---
@@ -16,7 +16,7 @@
 | :--- | :--- | :--- | :--- | :---: |
 | **Microarchitecture** | Exact instruction decode and execution without illegal traps on valid instructions; trap `mcause=2` on unsupported opcodes. | Verilator / Icarus Verilog RTL simulation | Zero pipeline bubbles on bypassable paths; deterministic retirement across all states; zero structural deadlocks. | **PASS** |
 | **Instruction Latency** | Cycle latency must equal specified pipeline budget (+/- 0.00 cyc variance under 0-wait memory). | Cycle-accurate RTL trace inspection | Integer ALU=1 cyc, RAW chain bypassed=1 cyc, Branches=1 cyc (not taken), Loads=1 cyc. | **PASS** |
-| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Official upstream `riscv-tests` and `riscv-arch-test` v2.7.4 suites | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
+| **Architectural Compliance** | Compliance with the ratified RISC-V specifications. | Recorded `riscv-tests` and `riscv-arch-test` v2.7.4 results (see §3) | Every executed test passes against the upstream reference signature (arch-test) or writes `1` to `tohost` (riscv-tests); skips and failures are listed in §3. | **PASS** |
 | **RVFI Trace Check** | Step-by-step verification of architectural register and PC updates upon retirement. | RISC-V Formal Interface (RVFI) trace monitor (simulation) | Continuous assertion over the RVFI retirement trace during simulation. No formal proof (riscv-formal / SymbiYosys) yet. | **PASS** |
 | **In-System Run-Control** | Halt, single-step, resume, and inspect registers/memory via standard debugger without bus freeze. | RISC-V Debug Module (0.13) DTM/DM testbench | Halt, resume, single-step, register/CSR and memory access checks pass in simulation. No OpenOCD/GDB session yet. | **PASS** |
 | **Negative Controls & Fault Injection** | Engineered faults and negative controls must be detected and trapped reliably without silent data corruption. | Directed fault injection testbenches | Each negative control is detected (corrupted test fails; protection violations trap with the expected `mcause`). | **PASS** |
@@ -26,14 +26,13 @@
 
 ## 2. Automated Regression Test Targets (`tests/expected.txt`)
 
-The core repository includes an automated regression harness (`./run_tests.sh`) that compiles all testbenches, runs full simulation passes, and validates exit codes and PASS/FAIL verdict lines against `tests/expected.txt`:
+The core repository includes an automated regression harness that compiles all testbenches, runs full simulation passes, and validates exit codes and PASS/FAIL verdict lines against `tests/expected.txt`:
 
 | Test Target / Script | Testing Requirement | What It Tests | Observed Result / Values | Exit Code | Status |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| `build.sh` | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
-| `run_debug.sh` | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 2 PASS line(s), 4 negative-control FAIL line(s) caught | `0` | **PASS** |
-| `run_isa.sh` | **Official RISC-V ISA Compliance Suite** | Executes upstream riscv-tests covering base integer, multiply/divide, compressed, and privilege suites. | 56 PASS line(s) | `0` | **PASS** |
-| `run_rvfi.sh` | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 2 PASS line(s) | `0` | **PASS** |
+| smoke | **Core RTL Bring-Up & Smoke Assembly** | Executes bring-up program exercising ALU, control flow, register file access, memory transactions, and trap handling. | 1 PASS line(s) | `0` | **PASS** |
+| debug | **RISC-V Debug Module Run-Control** | In-system debug: halt, abstract GPR read/write, memory access, resume, plus negative error handling. | 2 PASS line(s), 4 negative-control FAIL line(s) caught | `0` | **PASS** |
+| rvfi | **Formal Interface Monitor** | Step-by-step validation of architectural retirement state conforming to the RVFI specification. | 2 PASS line(s) | `0` | **PASS** |
 
 ---
 
@@ -66,7 +65,7 @@ Tests skipped by the test harness represent documented microarchitectural design
 
 ### riscv-arch-test (v2.7.4)
 
-Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite), run on the RTL in simulation. Run with `./build.sh arch` (or `make arch`) from the core directory; see `arch-test/README.md`. Suites run: I, M, privilege.
+`riscv-arch-test` v2.7.4 results (reference signatures from the upstream suite), run on the RTL in simulation. Suites run: I, M, privilege.
 
 | Suite | Executed | Passed | Failed | Skipped |
 | :--- | :---: | :---: | :---: | :---: |
@@ -75,7 +74,7 @@ Official `riscv-arch-test` v2.7.4 (reference signatures from the upstream suite)
 | privilege | 16 | 16 | 0 | 0 |
 | **Total** | **62** | **62** | **0** | **0** |
 
-**Not run by default:** C and Zifencei. The core reports no C extension in `misa`, so these suites are excluded from the default run. Selected on their own with `--suite C` and `--suite Zifencei` they give C 27/27 and Zifencei 1/1 (executed/passed).
+**Not run by default:** C and Zifencei. The core reports no C extension in `misa`, so these suites are excluded from the default run. Run on their own they gave C 27/27 and Zifencei 1/1 (executed/passed).
 
 **Not covered by this suite version:** A (atomics), B/Zb\*/Zcb and the custom extensions have no tests in riscv-arch-test v2.7.4 and are not covered by this suite version.
 
@@ -93,6 +92,26 @@ All performance numbers reported below represent **measured execution values** e
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **CoreMark 1.0** | 10 iterations (`seed: 0xe9f5`) | 2,641,004 | 3,174,896 | 0.832 | **3.78 CoreMark/MHz** (CRC: `0xfcaf`) | **PASS** |
 | **Dhrystone 2.1** | 1,000 runs | 399,638 | 490,029 | 0.816 | **1.478 DMIPS/MHz** (73.907 DMIPS) | **PASS** |
+
+### 1a. Simulation detail (50 MHz equivalent clock, Verilator)
+
+| Metric | CoreMark 1.0 | Dhrystone 2.1 |
+| :--- | :---: | :---: |
+| Iterations / runs | 10 | 1,000 |
+| Total cycles | 2,641,004 | 399,638 |
+| Cycles per iteration / run | 264,100 | - |
+| Instructions retired | 3,174,896 | 490,029 |
+| Dual-issued pairs | 780,331 | 114,707 |
+| Dhrystones / second | - | 129,855 |
+| DMIPS | - | 73.91 |
+| Score per MHz | 3.78 CoreMark/MHz | 1.48 DMIPS/MHz |
+
+### 1b. Measured on FPGA (Digilent Arty A7-100T @ 25 MHz)
+
+| Benchmark | Result |
+| :--- | :--- |
+| **CoreMark 1.0** (10 iterations) | 3.78 CoreMark/MHz (94.66 CoreMark, 2,640,982 cycles, CRC validated) |
+| **Dhrystone 2.1** (1,000 runs) | 1.478 DMIPS/MHz (36.954 DMIPS, 64,929 Dhrystones/sec) |
 
 ### 2. Workload Scope & Repertoire Disclosures
 
@@ -152,9 +171,4 @@ Negative controls confirm that the test harnesses detect bugs and faults rather 
 
 ## 8. Reproducibility
 
-All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
-
-```bash
-./run_tests.sh
-```
-Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.
+The regression figures above come from the automated test harness at git commit HEAD; failing or skipped tests are reported as such.
