@@ -1,7 +1,7 @@
 // ============================================================================
 // ss2w_core.sv — RV32IM 2-way IN-ORDER SUPERSCALAR, PIPELINED (F | X | W).
 //
-// SS2W ("Vishnu's discus") is the OR5 family's superscalar throughput
+// SS2W is the OR5 family's superscalar throughput
 // class — the archetype of Western Digital SweRV EH1 (dual-issue in-order).
 // v2 re-hosts dual-issue on a real 3-stage pipeline (was a multi-cycle base,
 // which capped it below the scalar cores). Now it fetches an aligned pair every
