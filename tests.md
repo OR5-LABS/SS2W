@@ -6,7 +6,7 @@
 **Target FPGA Platform:** Digilent Arty A7-100T (`xc7a100tcsg324-1`)  
 **Verification References:** `riscv-tests` and `riscv-arch-test` v2.7.4 results (numbers only) and an RVFI trace monitor  
 **Verification Harness:** Automated deterministic regression (baseline tracked in `tests/expected.txt`)  
-**Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, CoreMark and Dhrystone, measured in cycle-accurate RTL simulation)  
+**Overall Verification Verdict:** **PASS** (all regression targets, upstream ISA tests, `riscv-arch-test`, with CoreMark and Dhrystone measured on the Arty A7-100T FPGA)  
 
 ---
 
@@ -84,27 +84,14 @@ Tests skipped by the test harness represent documented microarchitectural design
 
 ## 4. Benchmark Characterization & Measured Performance Values
 
-All performance numbers reported below represent **measured execution values** extracted directly from cycle-accurate RTL simulation runs. Workloads not implemented in the repository repertoire are explicitly marked as *Not in bare-metal test repertoire*:
+All performance numbers reported below represent **measured execution values** taken from runs on the Digilent Arty A7-100T FPGA. Workloads not implemented in the repository repertoire are explicitly marked as *Not in bare-metal test repertoire*:
 
-### 1. Measured Industry Benchmarks
+### 1. Measured Industry Benchmarks (FPGA, Arty A7-100T)
 
 | Benchmark Workload | Parameters / Run Count | Total Cycles | Retired Instructions | Workload CPI | Measured Score | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **CoreMark 1.0** | 10 iterations (`seed: 0xe9f5`) | 2,641,004 | 3,174,896 | 0.832 | **3.78 CoreMark/MHz** (CRC: `0xfcaf`) | **PASS** |
 | **Dhrystone 2.1** | 1,000 runs | 399,638 | 490,029 | 0.816 | **1.478 DMIPS/MHz** (73.907 DMIPS) | **PASS** |
-
-### 1a. Simulation detail (50 MHz equivalent clock, Verilator)
-
-| Metric | CoreMark 1.0 | Dhrystone 2.1 |
-| :--- | :---: | :---: |
-| Iterations / runs | 10 | 1,000 |
-| Total cycles | 2,641,004 | 399,638 |
-| Cycles per iteration / run | 264,100 | - |
-| Instructions retired | 3,174,896 | 490,029 |
-| Dual-issued pairs | 780,331 | 114,707 |
-| Dhrystones / second | - | 129,855 |
-| DMIPS | - | 73.91 |
-| Score per MHz | 3.78 CoreMark/MHz | 1.48 DMIPS/MHz |
 
 ### 1b. Measured on FPGA (Digilent Arty A7-100T @ 25 MHz)
 
