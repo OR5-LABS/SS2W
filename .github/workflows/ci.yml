@@ -27,11 +27,6 @@ jobs:
           echo "RISCV_TC=$HOME/rvtc" >> "$GITHUB_ENV"
           echo "$HOME/rvtc" >> "$GITHUB_PATH"
 
-      - name: Run official riscv-tests (rv32ui / rv32um / rv32mi)
-        # Prints the per-test PASS/FAIL/SKIP table; run_tests.sh below runs the
-        # same script again and compares its verdict counts with the baseline.
-        run: bash run_isa.sh
-
       - name: Run tests
         run: bash run_tests.sh
 
@@ -43,4 +38,3 @@ jobs:
           path: |
             build/test-logs/
             build/logs/
-            build/isa/*.log
