@@ -32,7 +32,7 @@ if [ "$mode" = "--baseline" ]; then
   exit 0
 fi
 
-status=0
+status=0; n=0
 while read -r s erc ep ef rest; do
   case "$s" in ''|\#*) continue ;; esac
   log="build/test-logs/${s%.sh}.log"
@@ -45,5 +45,7 @@ while read -r s erc ep ef rest; do
     echo "FAIL    $s  exit=$rc (expected $erc)  PASS lines=$p (expected $ep)  FAIL lines=$f (expected $ef)  log: $log"
     status=1
   fi
+  n=$((n + 1))
 done < tests/expected.txt
+[ "$n" -gt 0 ] || { echo "FAIL    tests/expected.txt lists no tests"; status=1; }
 exit $status
