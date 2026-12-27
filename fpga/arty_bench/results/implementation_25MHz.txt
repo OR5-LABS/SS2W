@@ -1,0 +1,61 @@
+Implementation of the SS2W benchmark SoC, Arty A7-100T (xc7a100tcsg324-1), Vivado 2023.2, commit fa74451 (RTL 983c88f)
+RESULT clk=25MHz WNS=0.025 WHS=0.075
+
+Slowest paths
+Slack (MET) :             0.025ns  (required time - arrival time)
+  Source:                 u_soc/de_reg_7/CLKARDCLK
+  Destination:            u_soc/u_core/u_csr/mhpmcounter_reg[5][61]/D
+  Data Path Delay:        19.573ns  (logic 9.503ns (48.551%)  route 10.070ns (51.449%))
+  Logic Levels:           36  (CARRY4=21 LUT5=3 LUT6=12)
+Slack (MET) :             0.042ns  (required time - arrival time)
+  Source:                 u_soc/de_reg_7/CLKARDCLK
+  Destination:            u_soc/u_core/u_csr/mhpmcounter_reg[6][61]/D
+  Data Path Delay:        19.555ns  (logic 9.347ns (47.799%)  route 10.208ns (52.201%))
+  Logic Levels:           36  (CARRY4=21 LUT5=3 LUT6=12)
+Slack (MET) :             0.046ns  (required time - arrival time)
+  Source:                 u_soc/de_reg_7/CLKARDCLK
+  Destination:            u_soc/u_core/u_csr/minstret_reg[61]/D
+  Data Path Delay:        19.552ns  (logic 9.355ns (47.848%)  route 10.197ns (52.152%))
+  Logic Levels:           36  (CARRY4=21 LUT4=1 LUT5=3 LUT6=11)
+Slack (MET) :             0.046ns  (required time - arrival time)
+  Source:                 u_soc/de_reg_7/CLKARDCLK
+  Destination:            u_soc/u_core/u_csr/mhpmcounter_reg[5][63]/D
+  Data Path Delay:        19.552ns  (logic 9.482ns (48.496%)  route 10.070ns (51.504%))
+  Logic Levels:           36  (CARRY4=21 LUT5=3 LUT6=12)
+Slack (MET) :             0.047ns  (required time - arrival time)
+  Source:                 u_soc/de_reg_7/CLKARDCLK
+  Destination:            u_soc/u_core/u_csr/mhpmcounter_reg[3][61]/D
+  Data Path Delay:        19.552ns  (logic 9.489ns (48.533%)  route 10.063ns (51.467%))
+  Logic Levels:           36  (CARRY4=21 LUT5=3 LUT6=12)
+
+Timing summary
+| Design Timing Summary
+| ---------------------
+------------------------------------------------------------------------------------------------
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      0.025        0.000                      0                 7453        0.075        0.000                      0                 7453        3.000        0.000                       0                  3088  
+
+
+All user specified timing constraints are met.
+Utilisation by module
+|    Instance    |         Module        | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++----------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+| arty_top       |                 (top) |      10125 |      10023 |     102 |    0 | 2911 |     24 |      0 |         12 |
+|   (arty_top)   |                 (top) |          1 |          1 |       0 |    0 |    4 |      0 |      0 |          0 |
+|   u_soc        |              arty_soc |      10124 |      10022 |     102 |    0 | 2907 |     24 |      0 |         12 |
+|     (u_soc)    |              arty_soc |         38 |         38 |       0 |    0 |   94 |     24 |      0 |          0 |
+|     u_core     |             ss2w_core |      10088 |       9986 |     102 |    0 | 2813 |      0 |      0 |         12 |
+|       (u_core) |             ss2w_core |        988 |        886 |     102 |    0 | 1032 |      0 |      0 |          0 |
+|       u_alua   |    three_sipp_esr_alu |         31 |         31 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       u_alub   |  three_sipp_esr_alu_0 |         84 |         84 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       u_br_a   | three_sipp_esr_branch |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|       u_csr    |    three_sipp_esr_csr |        946 |        946 |       0 |    0 |  568 |      0 |      0 |          0 |
+|       u_md     | three_sipp_esr_muldiv |        622 |        622 |       0 |    0 |  221 |      0 |      0 |         12 |
+|       u_rf     |          ss2w_regfile |       7296 |       7296 |       0 |    0 |  992 |      0 |      0 |          0 |
+|       u_rvc0   |    three_sipp_esr_rvc |        131 |        131 |       0 |    0 |    0 |      0 |      0 |          0 |
++----------------+-----------------------+------------+------------+---------+------+------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+
