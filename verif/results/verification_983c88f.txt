@@ -1,0 +1,31 @@
+Verification results, SS2W, all in simulation
+RTL: commit 983c88f. Simulator: Verilator 5.036. Test programs other than the certification
+tests: GCC 14.2.0.
+
+Certification tests (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1, GCC 15.2.0-1)
+Declared: RV32IMAC, Zicsr, Zifencei, Zicntr, machine mode
+priv/Exceptions              7/7
+priv/Interrupts              12/12
+priv/Sm                      29/29
+rv32i/I                      39/39
+rv32i/M                      8/8
+rv32i/Zaamo                  9/9
+rv32i/Zalrsc                 2/2
+rv32i/Zca                    26/26
+rv32i/Zicntr                 2/2
+rv32i/Zicsr                  6/6
+rv32i/Zifencei               1/1
+rv32i/Zmmul                  4/4
+TOTAL 145/145 passed
+The RTL before commit 983c88f passed 121 of 141 (Zicntr not declared).
+
+Random lockstep against an independent instruction-set model
+  seeds 100000..100999:  2,000,119 instructions matched, 37,586 traps, 231,192 pairs, 0 mismatches
+  seeds 300000..300299:    600,032 instructions matched, 11,183 traps, 19,460 debug halts, 0 mismatches
+
+riscv-tests (d11abcf): 76 of 78 pass (rv32ui, rv32um, rv32ua, rv32uc, rv32mi)
+  FAIL rv32mi/breakpoint   needs trigger CSRs, which this core does not have
+  FAIL rv32mi/pmpaddr      assumes physical memory protection, which this core does not have
+
+Repository test scripts (run_tests.sh): 4 of 4 pass
+  build.sh run_debug.sh run_rvfi.sh run_directed.sh (14 directed programs)
