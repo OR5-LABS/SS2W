@@ -12,7 +12,7 @@
 
 </div>
 
-A compact **RV32IMAC** dual-issue in-order superscalar core written in SystemVerilog. It achieves high instruction throughput via a dual-issue pipeline (Lane A full-execution + Lane B ALU) while maintaining a compact footprint and zero third-party RTL dependencies.
+A compact dual-issue **RV32IMAC** core written in SystemVerilog, with no third-party RTL dependencies.
 
 ---
 
@@ -33,31 +33,21 @@ A compact **RV32IMAC** dual-issue in-order superscalar core written in SystemVer
 
 ## Features
 
-- **Dual-Issue Superscalar Pipeline**: Fetches aligned instruction pairs and issues concurrently whenever no intra-bundle RAW/WAW dependency exists.
-- **Dedicated Execution Lanes**:
-  - **Lane A**: Full ALU operations, multi-cycle multiply/divide, loads/stores, branch/jump handling, and CSR manipulation.
-  - **Lane B**: Symmetric integer ALU for parallel arithmetic and logical operations.
-- **Branch Prediction**: gshare BHT, direct-mapped BTB, and a return address stack for `JALR` returns; mispredictions are corrected by a 1-cycle flush in the X stage.
-- **Atomics & Compressed Code**: `LR.W`/`SC.W` and the AMO operations on lane A, plus RVC decompression in fetch (paired issue applies to 32-bit aligned instructions).
-- **Hardware Misalignment Support**: Automatically resolves misaligned load and store memory accesses across consecutive bus cycles without raising exceptions.
-- **Hardware CSR & Performance Counters**: `mcycle`, `mcycleh`, `minstret`, and `minstreth` counters.
-- **Integrated RVFI & Debug**: Built-in dual-channel formal interface verification and abstract register/memory debug interface.
+- **Pairing rule:** two instructions issue together when neither depends on the other; pairs must be aligned 32-bit instructions
+- **Misprediction:** corrected by a 1-cycle flush in the execute stage
+- **Atomics** execute on lane A; compressed instructions are expanded in fetch
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Counters:** `mcycle`, `mcycleh`, `minstret`, `minstreth`
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
+Synthesized and implemented with **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **SS2W Core (OOC)** | **9,933** | 9,829 | 104 | **3,031** | **12** | **0** | **15.7%** |
-
-- **Target Device**: Digilent Arty A7-100T (`xc7a100tcsg324-1`)
-- **Slice LUTs**: 9,933 (9,829 Logic, 104 Memory / LUTRAM) — 15.7% utilization (out of 63,400)
-- **Flip-Flops (Registers)**: 3,031
-- **DSP Slices (DSP48E1)**: 12
-- **Block RAM**: 0 BRAM
 
 ---
 
@@ -65,7 +55,7 @@ Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T @ 25 MHz) |
+| Benchmark | At 25 MHz |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iterations) | **3.78 CoreMark/MHz** |
 | **Dhrystone 2.1** (1,000 runs) | **1.478 DMIPS/MHz** |
@@ -80,32 +70,21 @@ Detailed results: **[tests.md](tests.md)**
 | :--- | :--- | :--- |
 | **Verilator** | 5.0 or later | Cycle-accurate C++ simulation model |
 | **Python** | 3.10 or later | Smoke-test hex generation |
-| **Vivado** | 2023.2 or later *(optional)* | FPGA synthesis & implementation on Arty A7-100T |
+| **Vivado** | 2023.2 or later *(optional)* | FPGA builds |
 
 ---
 
 ## Build & Test
 
-### Makefile targets
-
 ```bash
-make              # compile RTL + run Verilator smoke test
-make test         # full regression suite (run_tests.sh)
-make debug        # RISC-V Debug Module test suite
-make rvfi         # dual-channel RVFI trace verification
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### `build.sh` actions
-
-```bash
-./build.sh        # smoke test (default)
-./build.sh sim    # same as above
+./build.sh        # smoke test
+./run_debug.sh    # RISC-V Debug Module test suite
+./run_rvfi.sh     # dual-channel RVFI trace verification
+./run_tests.sh    # regression checked against tests/expected.txt
 ./build.sh clean  # remove build artifacts
 ```
 
-Per-test details and results: **[tests.md](tests.md)**.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
@@ -113,12 +92,6 @@ Per-test details and results: **[tests.md](tests.md)**.
 
 ```text
 SS2W/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    simulation driver
-├── run_tests.sh                regression runner (checks tests/expected.txt)
-├── run_debug.sh                debug module test
-├── run_rvfi.sh                 RVFI trace test
-├── tests.md                    verification & test report
 ├── rtl/
 │   ├── ss2w_core.sv            2-way superscalar core
 │   ├── ss2w_regfile.sv         multi-port register file
