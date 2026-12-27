@@ -5,7 +5,7 @@
 SHELL := /usr/bin/env bash
 PYTHON ?= python3
 
-.PHONY: all sim test debug rvfi clean help
+.PHONY: all sim test debug rvfi directed clean help
 
 all: sim
 
@@ -25,6 +25,9 @@ clean:
 	./build.sh clean
 	rm -rf build/test-logs
 
+directed:
+	bash run_directed.sh
+
 help:
 	@echo "SS2W Build System"
 	@echo "Targets:"
@@ -32,4 +35,5 @@ help:
 	@echo "  make test       - Run full regression suite (run_tests.sh)"
 	@echo "  make debug      - Run RISC-V Debug Module verification suite"
 	@echo "  make rvfi       - Run RISC-V Formal Interface trace verification"
+	@echo "  make directed   - Run the directed tests (sw/directed, needs a RISC-V GCC)"
 	@echo "  make clean      - Clean all build and simulation artifacts"

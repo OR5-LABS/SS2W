@@ -145,8 +145,11 @@ module ss2w_core
                           (f_a_op==OP_OP)||(f_a_op==OP_AMO)||((f_a_op==OP_SYSTEM)&&(i0[14:12]!=3'b000));
   wire [4:0] f_a_rd = i0[11:7];
   wire [6:0] f_b_op = i1[6:0];
-  wire       f_b_is_op    = (f_b_op==OP_OP) && (i1[31:25]!=7'b0000001);
-  wire       f_b_is_opimm = (f_b_op==OP_OPIMM);
+  // Lane B has no illegal-instruction check: only encodings that exist may go there.
+  wire       f_b_f7z      = (i1[31:25]==7'b0000000);
+  wire       f_b_f7s      = (i1[31:25]==7'b0100000);                       // SUB, SRA, SRAI
+  wire       f_b_is_op    = (f_b_op==OP_OP) && (f_b_f7z || (f_b_f7s && (i1[14:12]==3'b000 || i1[14:12]==3'b101)));
+  wire       f_b_is_opimm = (f_b_op==OP_OPIMM) && ((i1[13:12]!=2'b01) || f_b_f7z || (f_b_f7s && i1[14]));
   wire       f_b_simple   = f_b_is_op | f_b_is_opimm | (f_b_op==OP_LUI) | (f_b_op==OP_AUIPC);
   wire       f_b_uses_rs1 = f_b_is_op | f_b_is_opimm;
   wire       f_b_uses_rs2 = f_b_is_op;
@@ -157,7 +160,8 @@ module ss2w_core
   // Only dual-issue when PC is word-aligned and BOTH slots are full 32-bit ops
   // (no compressed op involved); otherwise fall back to single-issue.
   wire f_can_pair = (pc[1]==1'b0) && !c_i0_comp && f_i1_is32;
-  wire f_pair_raw = f_can_pair && f_b_simple && !f_a_is_md && !f_raw && !f_waw;
+  // SYSTEM goes alone, so that a write to minstret counts from the next instruction on.
+  wire f_pair_raw = f_can_pair && f_b_simple && !f_a_is_md && (f_a_op!=OP_SYSTEM) && !f_raw && !f_waw;
 
   // ==========================================================================
   // Branch predictor — gshare BHT (2-bit counters) + direct-mapped BTB + RAS.
@@ -297,12 +301,14 @@ module ss2w_core
       pc <= dpc;
 `endif
       fx_valid <= 1'b0;                           // resume: refetch from saved dpc
-    end else if (dbg_freeze) begin
-      fx_valid <= 1'b0;                           // halting/halted: stop fetch, hold pc
     end else if (redirect) begin
       pc <= redirect_target; fx_valid <= 1'b0;   // flush wrong-path fetch
     end else if (md_stall || mem_beat_stall) begin
       // hold pc / FX while lane A's multi-cycle op or a misaligned 2nd beat runs
+    end else if (dbg_freeze) begin
+      // halting/halted: stop fetch, hold pc. After the two cases above, so that a halt
+      // request loses neither a redirect nor the instruction that waits in X.
+      fx_valid <= 1'b0;
     end else begin
       fx_valid       <= 1'b1;
       fx_pc          <= pc;
@@ -425,11 +431,13 @@ module ss2w_core
             3'b001:a_alu_op=ALU_SLL;3'b010:a_alu_op=ALU_SLT;3'b011:a_alu_op=ALU_SLTU;
             3'b100:a_alu_op=ALU_XOR;3'b101:a_alu_op=alu_op_e'((af7==7'b0100000)?ALU_SRA:ALU_SRL);
             3'b110:a_alu_op=ALU_OR;3'b111:a_alu_op=ALU_AND;default:a_illegal=1; endcase
-          if(af7!=7'b0000000&&af7!=7'b0100000)a_illegal=1; end end
+          if(af7!=7'b0000000&&!(af7==7'b0100000&&(af3==3'b000||af3==3'b101)))a_illegal=1; end end
       OP_SYSTEM: begin
-        if(af3==3'b000) unique case(asys) 12'h000:a_ecall=1;12'h001:a_ebreak=1;12'h302:a_mret=1;default:a_illegal=1; endcase
-        else begin a_is_csr=1;a_reg_we=1;a_wb_sel=WB_CSR; end end
-      OP_FENCE: ;
+        if(af3==3'b000) unique case(asys) 12'h000:a_ecall=1;12'h001:a_ebreak=1;12'h302:a_mret=1;
+          12'h105:;                                     // WFI completes at once
+          default:a_illegal=1; endcase
+        else begin a_is_csr=1;a_reg_we=1;a_wb_sel=WB_CSR; if(af3==3'b100)a_illegal=1; end end
+      OP_FENCE: if(af3>3'b001) a_illegal=1;              // FENCE, FENCE.I
       OP_AMO: begin
         // Word atomics only (funct3=010). rd<-mem (like a load): produced in W.
         // Address = rs1 (op1a, no immediate); operand = rs2 (op2a).
@@ -462,13 +470,14 @@ module ss2w_core
   // multiply/divide (lane A only; stalls the pipeline)
   logic md_busy,md_done,md_inflight; logic [XLEN-1:0] md_result;
   three_sipp_esr_muldiv u_md(.clk(clk),.rst(rst),
-    .start(fx_valid && a_is_md && !md_inflight && !md_busy),
+    // not while W still needs its second beat: an operand may come from that load
+    .start(fx_valid && a_is_md && !md_inflight && !md_busy && !mem_beat_stall),
     .op(a_md_op),.a(op1a),.b(op2a),.busy(md_busy),.done(md_done),.result(md_result));
   assign md_stall = fx_valid && a_is_md && !md_done;
   always_ff @(posedge clk) begin
     if (rst)          md_inflight <= 1'b0;
     else if (md_done) md_inflight <= 1'b0;
-    else if (fx_valid && a_is_md && !md_busy && !md_inflight) md_inflight <= 1'b1;
+    else if (fx_valid && a_is_md && !md_busy && !md_inflight && !mem_beat_stall) md_inflight <= 1'b1;
   end
 
   // CSR (lane A)
@@ -481,7 +490,23 @@ module ss2w_core
 
   // a valid AMO must NOT be illegal (the base decode leaves a_illegal=0 for it);
   // an AMO opcode that is not a recognized word AMO IS illegal.
-  wire a_illegal_eff = (a_illegal && !a_amo_valid) || (a_is_amo && !a_amo_valid);
+  // CSRs: an address this core does not have, or a write to a read-only one, is illegal.
+  // Required registers without a function here read 0 (mstatush, mimpid, mconfigptr,
+  // mcountinhibit, mhpmcounter/mhpmevent 7..31).
+  function automatic logic csr_exists(input logic [11:0] a);
+    casez (a)      // first match wins
+      12'h300, 12'h301, 12'h304, 12'h305, 12'h310, 12'h320,        // mstatus misa mie mtvec mstatush mcountinhibit
+      12'h340, 12'h341, 12'h342, 12'h343, 12'h344,                 // mscratch mepc mcause mtval mip
+      12'hB00, 12'hB02, 12'hB80, 12'hB82,                          // mcycle(h) minstret(h)
+      12'hC00, 12'hC02, 12'hC80, 12'hC82,                          // cycle(h) instret(h)
+      12'hF11, 12'hF12, 12'hF13, 12'hF14, 12'hF15: csr_exists = 1'b1;   // identification
+      12'b1011_?00?_????, 12'b0011_001?_????: csr_exists = (a[4:0] >= 5'd3);   // mhpmcounter(h), mhpmevent 3..31
+      default: csr_exists = 1'b0;
+    endcase
+  endfunction
+  wire a_csr_bad = a_is_csr && (!csr_exists(asys) || (a_csr_do_write && asys[11:10] == 2'b11));
+  wire a_illegal_eff = (a_illegal && !a_amo_valid) || (a_is_amo && !a_amo_valid) || a_csr_bad;
+  wire a_amo_mis = a_amo_valid && (op1a[1:0] != 2'b00);            // atomics must be aligned
 `ifdef RISCV_DEBUG
   // An EBREAK executed with dcsr.ebreakm set enters debug mode instead of taking
   // the normal breakpoint trap. When that fires we suppress the architectural
@@ -492,16 +517,20 @@ module ss2w_core
 `else
   wire a_ebreak_trap = a_ebreak;
 `endif
-  wire a_trap = fx_valid && !md_stall && (a_illegal_eff|a_ecall|a_ebreak_trap);
-  wire [3:0] a_cause=a_illegal_eff?CAUSE_ILLEGAL:a_ecall?CAUSE_ECALL_M:CAUSE_BREAKPOINT;
+  wire a_trap = fx_valid && !md_stall && (a_illegal_eff|a_ecall|a_ebreak_trap|a_amo_mis);
+  wire [3:0] a_cause=a_illegal_eff?CAUSE_ILLEGAL:a_ecall?CAUSE_ECALL_M:a_amo_mis?(a_is_lr?4'd4:4'd6):CAUSE_BREAKPOINT;
   logic [XLEN-1:0] mtvec_w,mepc_w;
 
   wire commitA = fx_valid && !md_stall && !mem_beat_stall;  // lane A retires next cycle
 
-  three_sipp_esr_csr u_csr(.clk(clk),.rst(rst),.csr_addr(asys),.csr_rdata(csr_rdata),
+  // RV32IMAC, no interrupt inputs
+  three_sipp_esr_csr #(.MISA_VAL((32'b01<<30)|(1<<12)|(1<<8)|(1<<2)|(1<<0)), .MIE_MASK(32'd0)) u_csr(.clk(clk),.rst(rst),.csr_addr(asys),.csr_rdata(csr_rdata),
     .csr_we(commitA&&a_csr_do_write&&!a_trap),.csr_wdata(a_csrwval),
-    .trap_set(commitA&&a_trap),.trap_cause(a_cause),.trap_epc(fx_pc),.trap_tval(a_illegal_eff?fx_i0:(a_ebreak?fx_pc:32'b0)),
-    .mret(commitA&&a_mret),.retire(commitA),.trap_interrupt(1'b0),
+    .trap_set(commitA&&a_trap),.trap_cause({1'b0,a_cause}),.trap_epc(fx_pc),.trap_tval(a_illegal_eff?fx_i0:a_amo_mis?op1a:(a_ebreak?fx_pc:32'b0)),
+    .mret(commitA&&a_mret),.retire({1'b0,commitA&&!a_trap}+{1'b0,commitB}),
+    .ev_branch(commitA&&a_is_branch),.ev_brtaken(commitA&&a_is_branch&&a_brtaken),
+    .ev_load(commitA&&!a_trap&&(a_mem_re||(a_is_amo&&!a_is_sc))),.ev_store(commitA&&!a_trap&&(a_mem_we||(a_is_amo&&!a_is_lr))),
+   .trap_interrupt(1'b0),
     .irq_timer(1'b0),.irq_soft(1'b0),.irq_ext(1'b0),.irq_req(),.irq_cause(),
     .mtvec_o(mtvec_w),.mepc_o(mepc_w));
 
