@@ -224,7 +224,7 @@ module ss2w_core
   logic            xA_we, xB_we;            // writes a register (not x0)
   logic            xA_late, xB_late;        // the result comes in W
   logic [2:0]      xA_aop, xB_aop;          // ALU function
-  logic            xA_alt, xB_alt;
+  logic            xA_alt, xB_alt, xA_passb, xB_passb;
   logic [31:0]     opA_a, opA_b, opB_a, opB_b;
   logic [1:0]      selA_a, selA_b, selB_a, selB_b;       // 0 register, 1 wA_alu, 2 wB_alu, 3 late_q
   // Units that either instruction can use have their own operand registers: the choice
@@ -372,8 +372,8 @@ module ss2w_core
   wire [31:0] xa_B = mux4(selB_a, opB_a, wA_alu, wB_alu, late_q);
   wire [31:0] xb_B = mux4(selB_b, opB_b, wA_alu, wB_alu, late_q);
   logic [31:0] yA, yB;
-  ss2w_alu u_alu_a (.op(xA_aop), .alt(xA_alt), .a(xa_A), .b(xb_A), .y(yA));
-  ss2w_alu u_alu_b (.op(xB_aop), .alt(xB_alt), .a(xa_B), .b(xb_B), .y(yB));
+  ss2w_alu u_alu_a (.op(xA_aop), .alt(xA_alt), .a(xA_passb ? 32'd0 : xa_A), .b(xb_A), .y(yA));
+  ss2w_alu u_alu_b (.op(xB_aop), .alt(xB_alt), .a(xB_passb ? 32'd0 : xa_B), .b(xb_B), .y(yB));
 
   // address of a load, a store or an atomic
   wire [31:0] agu_base = mux4(sel_agu, u_agu, wA_alu, wB_alu, late_q);
@@ -618,12 +618,12 @@ module ss2w_core
       xA_aop   <= is_arith(q0.instr) ? q0.instr[14:12] : 3'b000;
       xB_aop   <= is_arith(q1.instr) ? q1.instr[14:12] : 3'b000;
       xA_alt   <= dA.alt;                   xB_alt   <= dB.alt;
-      // operand a of the ALU: 0 for LUI, JAL and JALR (JALR has its base in u_ca), pc for AUIPC
-      opA_a    <= dA.passb ? 32'd0 : dA.auipc ? {q0.pc, 1'b0} : d_val[0];
-      opB_a    <= dB.passb ? 32'd0 : dB.auipc ? {q1.pc, 1'b0} : d_val[2];
+      xA_passb <= dA.passb;                 xB_passb <= dB.passb;
+      opA_a    <= dA.auipc ? {q0.pc, 1'b0} : d_val[0];
+      opB_a    <= dB.auipc ? {q1.pc, 1'b0} : d_val[2];
       opA_b    <= dA.use2 ? d_val[1] : bvalA;
       opB_b    <= dB.use2 ? d_val[3] : bvalB;
-      selA_a   <= dA.passb ? 2'd0 : d_selA_a;  selA_b <= d_selA_b;  selB_a <= dB.passb ? 2'd0 : d_selB_a;  selB_b <= d_selB_b;
+      selA_a   <= d_selA_a;  selA_b <= d_selA_b;  selB_a <= d_selB_a;  selB_b <= d_selB_b;
       // address unit
       x_mem      <= vI && (memA || (pairok && memB));
       x_mem_lane <= d_mem_b;
@@ -830,8 +830,7 @@ module ss2w_core
     if (ce) begin
     fA_rs1 <= fdA.use1 ? xA_instr[19:15] : 5'd0;  fA_rs2 <= fdA.use2 ? xA_instr[24:20] : 5'd0;
     fB_rs1 <= fdB.use1 ? xB_instr[19:15] : 5'd0;  fB_rs2 <= fdB.use2 ? xB_instr[24:20] : 5'd0;
-    fA_v1 <= (x_cf_jalr && !x_cf_lane) ? ca : xa_A; fA_v2 <= xb_A;
-    fB_v1 <= (x_cf_jalr &&  x_cf_lane) ? ca : xa_B; fB_v2 <= xb_B;
+    fA_v1 <= xa_A; fA_v2 <= xb_A; fB_v1 <= xa_B; fB_v2 <= xb_B;
     fA_pcw <= x_trapc ? mtvec_w[31:1] : (x_ser && x_mret) ? mepc_w[31:1] : (x_cf && !x_cf_lane) ? cf_next : xA_seq;
     fB_pcw <= (x_cf && x_cf_lane) ? cf_next : xB_seq;
     f_maddr  <= dmem_addr;  f_mwdata <= dmem_wdata;  f_mlane <= x_mem && x_mem_lane;
