@@ -186,8 +186,15 @@ struct Gen {
     u32 join = pc, s0 = pc; w(0); w(0); w(0x100f); if (R(2)) h(1);
     u32 L = pc; w(C[0]); w(C[1]); if (R(2)) simple(); w(I(-1, 4, 0, 4, 0x13)); w(Bt((s32)top - (s32)pc, 4, 0, 1)); u32 e = pc;
     pc = bq; w(Bt(els - bq, 5, 0, 0)); pc = jq; w(Jt(join - jq, 0)); pc = s0; w(Sw(L - top, 6, 3, 2)); w(Sw(L - top + 4, 7, 3, 2)); pc = e; }
+  // a function that lies in front of its call: the return lands in ordinary code, not on a jump.
+  // Called by JAL, C.JAL, JALR or C.JALR.
+  void call2() { u32 j = pc; w(0); u32 f = pc, n = R(4); for (u32 i = 0; i < n; i++) simple(); if (R(2)) h(0x8082); else w(0x00008067);
+    u32 over = pc; pc = j; w(Jt(over - j, 0)); pc = over; n = R(3); for (u32 i = 0; i < n; i++) simple();
+    u32 k = R(6); s32 o = (s32)f - (s32)pc;
+    if (k < 2) w(Jt(o, 1)); else if (k < 4 && o > -2000) h((cj(o) & ~(7u << 13)) | 1 << 13);
+    else { u32 a = pc; w(0x17 | 7 << 7); w(I((s32)f - (s32)a, 7, 0, 7, 0x13)); if (k & 1) h(0x9002 | 7 << 7); else w(I(0, 7, 0, 1, 0x67)); } }
   void block() { u32 k = R(40);
-    if (k < 16) simple(); else if (k == 16) morph(); else if (k < 21) branch(); else if (k < 23) loop(); else if (k < 25) call(); else if (k == 25) indirect(); else if (k == 26) selfmod(); else if (k < 29) divmix(); else if (k == 29) lrsc();
+    if (k < 16) simple(); else if (k == 16) morph(); else if (k < 21) branch(); else if (k < 23) loop(); else if (k < 25) { if (R(2)) call(); else call2(); } else if (k == 25) indirect(); else if (k == 26) selfmod(); else if (k < 29) divmix(); else if (k == 29) lrsc();
     else if (!F.csr) simple(); else if (k < 33) csr_any(); else if (k == 33) window(); else if (k == 34) w(0x30046073); else if (k == 35) w(0x10500073); else if (k < 38) xret(); else simple(); }
   // whole program: handler at 0x1C000, code from 0, data at 0x30000
   void program(u32 s) {
