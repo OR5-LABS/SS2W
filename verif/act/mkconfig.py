@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkconfig.py <riscv-arch-test checkout> <out dir> <gcc prefix> <sail_riscv_sim>
+"""mkconfig.py <riscv-arch-test checkout> <out dir> <gcc prefix> <sail_riscv_sim> [0|1 interrupts, default 1]
 
 Describes SS2W to the RISC-V Architectural Certification Tests. It starts from the
 checkout's own Hazard3 description (same memory map and test devices as verif/tb/vtop.cpp)
@@ -7,14 +7,15 @@ and changes what differs, so this file is the list of our architectural choices.
 """
 import json, os, re, sys, yaml
 act, out, gcc, sail = sys.argv[1:5]
+irq = len(sys.argv) < 6 or sys.argv[5] == "1"     # 0: the core built with IRQ_EN=0
 src = f"{act}/config/cores/hazard3/hazard3-rv32imacb-u-pmp"
-name = "ss2w"
+name = "ss2w" if irq else "ss2w-noirq"
 os.makedirs(out, exist_ok=True)
 
 # ---- UDB description ---------------------------------------------------------------
 d = yaml.safe_load(open(f"{src}/hazard3-rv32imacb-u-pmp.yaml"))
 d["name"] = name
-d["description"] = "SS2W: dual-issue RV32IMAC, machine mode only, no interrupt inputs"
+d["description"] = "SS2W: dual-issue RV32IMAC, machine mode only, " + ("timer, software and external interrupt" if irq else "no interrupt inputs (IRQ_EN=0)")
 # RV32IMAC_Zicsr_Zifencei_Zicntr
 keep = {"I", "M", "Zmmul", "A", "Zaamo", "Zalrsc", "C", "Zca", "Zicsr", "Zifencei", "Zicntr", "Sm"}
 ext = [e for e in d["implemented_extensions"] if e["name"] in keep]
@@ -33,7 +34,7 @@ p.update({
     "MIMPID_IMPLEMENTED": False, "WFI_FINITE": True,
     "HPM_COUNTER_EN": hpm, "HPM_EVENTS": [0, 1, 2, 3, 4, 5, 6],
     "MCOUNTINHIBIT_IMPLEMENTED": True, "COUNTINHIBIT_EN": [False] * 32,   # reads as zero
-    "MEI_INTR_IMPL": False, "MSI_INTR_IMPL": False, "MTI_INTR_IMPL": False,
+    "MEI_INTR_IMPL": irq, "MSI_INTR_IMPL": irq, "MTI_INTR_IMPL": irq,
     "NUM_PMP_ENTRIES": 0,
 })
 for i in range(3, 7): p[f"HPM_COUNTER{i}_WIDTH"] = 64
@@ -60,7 +61,7 @@ m["pmp"].update({"count": 0, "usable_count": 0})
 m["misaligned"]["exceptions"]["load_store"] = {"None": None}
 m["regions"][1]["attributes"]["misaligned_exceptions"]["load_store"] = {"None": None}
 j["platform"].update({"archid": 0x41535452, "impid": 0, "wfi_is_nop": True})
-for k in j["platform"]["interrupts"]["machine"].values(): k["supported"] = False
+for k in j["platform"]["interrupts"]["machine"].values(): k["supported"] = irq
 j["platform"]["reservation"].update({"reservation_set_size_exp": 2, "require_exact_reservation_addr": True,
                                      "invalidate_on_same_hart_store": True, "invalidate_on_xret": False})
 e = j["extensions"]

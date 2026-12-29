@@ -22,6 +22,7 @@ place_design -directive ExtraTimingOpt
 phys_opt_design -directive AggressiveExplore
 route_design -directive AggressiveExplore
 phys_opt_design -directive AggressiveExplore
+route_design -directive Explore          ;# the optimisation can leave nets unrouted
 report_utilization     -file util.rpt
 report_utilization     -hierarchical -file util_hier.rpt
 report_timing_summary  -file timing.rpt
