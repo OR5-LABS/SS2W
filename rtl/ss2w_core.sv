@@ -419,7 +419,8 @@ module ss2w_core
   logic [31:0] amo_old;
   logic        resv_valid;
   logic [31:2] resv_addr;
-  wire         sc_ok = resv_valid && (resv_addr == agu[31:2]);
+  // SC compares the reservation in its first cycle and stores in the second
+  logic        sc_ok;
   logic [31:0] amo_res;
   always_comb unique case (x_f5)
     5'b00001: amo_res = xb_A;                                                  // SWAP
@@ -433,9 +434,9 @@ module ss2w_core
     5'b11100: amo_res = (amo_old > xb_A) ? amo_old : xb_A;                     // MAXU
     default:  amo_res = xb_A;
   endcase
-  wire amo_wait = x_amo && !amo_mis && ((x_lr && amo_ph == 2'd0) || (x_rmw && amo_ph != 2'd2));
+  wire amo_wait = x_amo && !amo_mis && (((x_lr || x_sc) && amo_ph == 2'd0) || (x_rmw && amo_ph != 2'd2));
   wire amo_re   = xA_valid && x_amo && !amo_mis && !x_sc && (amo_ph == 2'd0);
-  wire amo_we   = xA_valid && x_amo && !amo_mis && ((x_sc && sc_ok) || (x_rmw && amo_ph == 2'd2));
+  wire amo_we   = xA_valid && x_amo && !amo_mis && ((x_sc && sc_ok && amo_ph == 2'd1) || (x_rmw && amo_ph == 2'd2));
 
   // divide
   logic        div_busy, div_done, div_run;
@@ -567,6 +568,7 @@ module ss2w_core
       else if ((retA && x_sc) || (x_mem && x_store && commitA)) resv_valid <= 1'b0;
     end
     if (ce && x_rmw && amo_ph == 2'd1) amo_old <= dmem_rdata;
+    if (ce && amo_ph == 2'd0) sc_ok <= resv_valid && (resv_addr == agu[31:2]);
   end
 
   // ==========================================================================

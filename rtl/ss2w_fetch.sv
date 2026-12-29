@@ -94,8 +94,9 @@ module ss2w_fetch
   assign ent1 = b0 ? bt_e : bt_o;
   wire [1:0] ctr0 = b0 ? bh_o : bh_e, ctr1 = b0 ? bh_e : bh_o;
   wire [BHTW-1:0] bix0 = b0 ? bix_o_q : bix_e_q, bix1 = b0 ? bix_e_q : bix_o_q;
-  wire [BTB_TAG-1:0] tag0 = h[BTB_BITS +: BTB_TAG];
-  wire [BTB_TAG-1:0] tag1 = b0 ? h1[BTB_BITS +: BTB_TAG] : h[BTB_BITS +: BTB_TAG];
+  // each bank compares its tag with the index that was read, kept in a register
+  logic [BTB_TAG-1:0] tag_e_q, tag_o_q;
+  wire me = (bt_e.tag == tag_e_q), mo = (bt_o.tag == tag_o_q);
 
   logic [59:0] ras [0:7];                    // {address, even index}
   logic [31:1] ras_top;
@@ -107,27 +108,37 @@ module ss2w_fetch
     tk = (typ == BT_JUMP) || (typ == BT_RET && rok) || (typ == BT_BRANCH && ctr[1]);
   endfunction
   // the first word counts only from the halfword at which the block starts
-  wire tw0 = !nopred && (ent0.tag == tag0) && tk(ent0.typ, ctr0, ras_ok) && (ent0.hw || !p0);
-  wire tw1 = !nopred && (ent1.tag == tag1) && tk(ent1.typ, ctr1, ras_ok) && !tw0;
-  wire tkn = tw0 || tw1;
+  wire tke = !nopred && me && tk(bt_e.typ, bh_e, ras_ok) && (b0 || bt_e.hw || !p0);
+  wire tko = !nopred && mo && tk(bt_o.typ, bh_o, ras_ok) && (!b0 || bt_o.hw || !p0);
+  wire tw0 = b0 ? tko : tke;
+  wire tw1 = !tw0 && (b0 ? tke : tko);
+  wire tkn = tke || tko;
   wire [1:0] klast = tw0 ? {1'b0, ent0.hw} : tw1 ? {1'b1, ent1.hw} : 2'd3;   // last halfword to use
 
   logic [3:0] hcnt;                          // halfwords in the buffer
   logic [2:0] tcnt;                          // targets in the list
   wire accept = blk_v && !rdr && !irdr && (hcnt <= 4'd4) && (tcnt <= 3'd3);
 
-  wire [31:1] tw0_tgt = (ent0.typ == BT_RET) ? ras_top : ent0.tgt, tw1_tgt = (ent1.typ == BT_RET) ? ras_top : ent1.tgt;
   wire [31:3] tw0_te  = (ent0.typ == BT_RET) ? ras_te  : ent0.te,  tw1_te  = (ent1.typ == BT_RET) ? ras_te  : ent1.te;
-  // next block: correction, own correction, the same block again, target 0 or 1, next 8 bytes
+  // Next block. Without a prediction (correction, own correction, the same block again, next
+  // 8 bytes) it follows from registers. Four select lines then choose between that, the
+  // entry of the even or odd word, and the return stack.
   wire [31:1] cor   = rdr ? rdr_tgt : pc_a;
   wire        fix   = rdr || irdr;
-  wire [4:0]  asel  = {fix, !fix && !accept, accept && tw0, accept && tw1, accept && !tkn};
-  function automatic logic [28:0] pick(input logic [4:0] s, input logic [28:0] c4, c3, c2, c1, c0);
-    pick = ({29{s[4]}} & c4) | ({29{s[3]}} & c3) | ({29{s[2]}} & c2) | ({29{s[1]}} & c1) | ({29{s[0]}} & c0);
+  wire [28:0] n_ei  = fix ? evn(cor)  : accept ? hb1 : hb;
+  wire [28:0] n_oi  = fix ? cor[31:3] : accept ? h1  : h;
+  wire use_e = accept && tke && (!b0 || !tko);         // the earlier word wins
+  wire use_o = accept && tko && ( b0 || !tke);
+  wire s_e = use_e && (bt_e.typ != BT_RET);
+  wire s_o = use_o && (bt_o.typ != BT_RET);
+  wire s_r = (use_e && bt_e.typ == BT_RET) || (use_o && bt_o.typ == BT_RET);
+  wire s_n = !(accept && tkn);
+  function automatic logic [28:0] pick(input logic e, o, r, n, input logic [28:0] ce, co, cr, cn);
+    pick = ({29{e}} & ce) | ({29{o}} & co) | ({29{r}} & cr) | ({29{n}} & cn);
   endfunction
-  wire [28:0] r_ei = evn(cor), r_oi = cor[31:3];
-  wire [28:0] ei = pick(asel, r_ei, hb, tw0_te,        tw1_te,        hb1);
-  wire [28:0] oi = pick(asel, r_oi, h,  tw0_tgt[31:3], tw1_tgt[31:3], h1);
+  wire [28:0] ei = pick(s_e, s_o, s_r, s_n, bt_e.te,        bt_o.te,        ras_te,        n_ei);
+  wire [28:0] oi = pick(s_e, s_o, s_r, s_n, bt_e.tgt[31:3], bt_o.tgt[31:3], ras_top[31:3], n_oi);
+  wire [31:1] tw_tgt = s_r ? ras_top : s_e ? bt_e.tgt : bt_o.tgt;          // the target, if one is predicted
   assign imem_addr_e = {ei, 3'b000};
   assign imem_addr_o = {oi, 3'b100};
   always_ff @(posedge clk) begin
@@ -136,7 +147,7 @@ module ss2w_fetch
     end else if (ce) begin
       blk_v <= 1'b1;
       if (fix || accept) nopred <= irdr && !rdr;
-      pc_q  <= fix ? cor : !accept ? pc_q : tw0 ? tw0_tgt : tw1 ? tw1_tgt : {wa2, 1'b0};
+      pc_q  <= fix ? cor : !accept ? pc_q : tkn ? tw_tgt : {wa2, 1'b0};
     end
   end
 
@@ -144,8 +155,8 @@ module ss2w_fetch
   logic [BHTW-1:0] ghist;
   // the history is mixed in before the selection, not behind it
   wire [28:0] gh = 29'(ghist);
-  wire [28:0] bix_ew = pick(asel, r_ei ^ gh, hb ^ gh, tw0_te ^ gh, tw1_te ^ gh, hb1 ^ gh);
-  wire [28:0] bix_ow = pick(asel, r_oi ^ gh, h ^ gh, tw0_tgt[31:3] ^ gh, tw1_tgt[31:3] ^ gh, h1 ^ gh);
+  wire [28:0] bix_ew = pick(s_e, s_o, s_r, s_n, bt_e.te ^ gh,        bt_o.te ^ gh,        ras_te ^ gh,        n_ei ^ gh);
+  wire [28:0] bix_ow = pick(s_e, s_o, s_r, s_n, bt_e.tgt[31:3] ^ gh, bt_o.tgt[31:3] ^ gh, ras_top[31:3] ^ gh, n_oi ^ gh);
   wire [BHTW-1:0] bix_e = bix_ew[BHTW-1:0], bix_o = bix_ow[BHTW-1:0];
   (* ram_style = "block" *) logic [EW-1:0] btb_e [0:(1<<BTB_BITS)-1];
   (* ram_style = "block" *) logic [EW-1:0] btb_o [0:(1<<BTB_BITS)-1];
@@ -177,6 +188,8 @@ module ss2w_fetch
       bh_o <= bht_o[bix_o];
       bix_e_q <= bix_e;
       bix_o_q <= bix_o;
+      tag_e_q <= ei[BTB_BITS +: BTB_TAG];
+      tag_o_q <= oi[BTB_BITS +: BTB_TAG];
     end
     if (rst) ghist <= '0;
     else if (bht_we) ghist <= {ghist[BHTW-2:0], t_taken};
@@ -305,7 +318,7 @@ module ss2w_fetch
         automatic logic [2:0] s = o + {2'b00, p0};
         if (o < nb) hb_m[j] <= bin[s[1:0]];
       end
-      tl[tl_w] <= tw0 ? tw0_tgt : tw1_tgt;
+      tl[tl_w] <= tw_tgt;
     end
   end
 
