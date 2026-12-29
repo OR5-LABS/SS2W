@@ -1,0 +1,34 @@
+Verification results, SS2W, 120 MHz version, all in simulation
+RTL: commit 727f0d0 (the version that ran on the board). Simulator: Verilator 5.036. Spike 7d673bd.
+Setup, programs and accepted differences as in verification_c5ac9bc.txt, which covers the version before.
+
+Certification tests (riscv-arch-test ff048d2, Sail RISC-V model 0.17.1): 145/145 with IRQ_EN=1, 145/145 with IRQ_EN=0
+riscv-tests (d11abcf): 76 of 78 with IRQ_EN=1 and with IRQ_EN=0 (rv32mi/breakpoint and rv32mi/pmpaddr fail, as before)
+
+Random programs against Spike, one long program per seed
+  without wait states,     seeds 94001..94006 and 95001..95006:         12,000,004 instructions, 366,603 traps,
+                           377,999 interrupts, 2,239,524 as second of a pair, 0 differences
+  with random wait states, seeds 1094001..1094006 and 1095001..1095006: 12,000,003 instructions, 362,653 traps,
+                           606,727 interrupts, 1,996,608 as second of a pair, 0 differences
+  total 24,000,007 instructions, 0 differences
+  target buffer of 8 entries per bank with a 2-bit tag (-GBTB_BITS=3 -GBTB_TAG=2), so that entries of different
+  instructions collide: seeds 96001..96004 without and 1096001..1096004 with wait states,
+  8,000,001 instructions, 0 differences
+
+Debug halts: 400 patterns of halt_stress, 370,498 halts, 0 failures
+
+Planted bugs in the parts that changed since c5ac9bc: 36, one at a time; seeds 1..300, up to 1.5 million instructions.
+The 93 planted bugs of verification_c5ac9bc.txt were not repeated on this version.
+  29 found by the random comparison
+   1 found only with the small target buffer: k_b2, second word of a load lost behind a wrong prediction
+     that belongs to another instruction (seed 7, instruction 949)
+   6 without a wrong result
+     k_xB       B of a cancelled pair stays valid: it needs A to commit, and A is cancelled as well
+     ld_w0      mask on the bytes of the first word dropped: redundant, a halfword that crosses has one byte there
+     sel_first  even word wins the prediction although the block starts at the odd word
+     sel_ret    return in the odd word does not use the return stack
+     tag_half   half of the predictor tag not compared
+     ras_top    return stack one entry off after a correction
+     The last four only change predictions, which execute corrects. Cycles for the same programs:
+       normal target buffer: unchanged core 3,702,677; sel_first 3,707,931; sel_ret 3,702,510; ras_top 3,702,677
+       small target buffer:  unchanged core 3,944,431; tag_half 3,978,766; sel_ret 3,944,592; ras_top 3,944,396

@@ -37,7 +37,8 @@ jump can be paired with the jump.
 - Each entry holds its target and, ready to use, the index of the second word to read. No adder
   lies between a prediction and the next memory access.
 - A return stack of 8 addresses predicts returns.
-- X checks every prediction. A correction leaves from a register and costs four cycles.
+- X checks every prediction. A correction leaves from a register and costs four cycles. The pair that
+  entered X in the meantime, and B behind a wrong branch in the same pair, are cancelled by that register.
 - A stale entry, for example after code was modified, can mark the first half of a 32-bit
   instruction as the end of a branch. F2 notices this and fetches that instruction again without
   prediction.
@@ -49,7 +50,7 @@ jump can be paired with the jump.
 | ALU, LUI, AUIPC, link address | yes | 0 cycles |
 | Load, multiply | from the register `late_q` | 1 cycle |
 | Divide | the pipeline waits | 3 to 20 cycles, by the size of the quotient |
-| Load or store across a word boundary | - | 1 cycle more, two accesses |
+| Load or store across a word boundary | - | 1 cycle more, two accesses; the whole core stands still |
 | CSR, system instruction, atomic | go alone into an empty X | nothing follows for two cycles |
 
 ## Traps, interrupts, debug
@@ -64,6 +65,8 @@ jump can be paired with the jump.
 With `MEM_STALL = 1` the whole core stands still while `mem_stall` is high. A memory raises it
 in the cycles after an access that it cannot answer at once.
 
+The instruction memory has to keep its output while `imem_en` is low, the data memory until the next read.
+
 ## Parameters
 
 | Parameter | Default | Meaning |
@@ -72,7 +75,7 @@ in the cycles after an access that it cannot answer at once.
 | `RVC_PAIR` | 1 | 16-bit instructions can be paired |
 | `IRQ_EN` | 1 | timer, software and external interrupt; with 0 `mie` reads zero |
 | `MEM_STALL` | 0 | use the input `mem_stall` |
-| `BTB_BITS`, `BTB_TAG` | 9, 8 | index and tag bits of the target entries |
+| `BTB_BITS`, `BTB_TAG` | 9, 6 | index and tag bits of the target entries |
 
 ## Files
 

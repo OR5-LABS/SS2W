@@ -1,0 +1,29 @@
+     0.000  Dhrystone Benchmark, Version 2.1 (Language: C)
+     0.016  Program compiled without 'register' attribute
+     0.016  Execution starts, 2400000 runs through Dhrystone
+     4.800  Execution ends
+     4.800  
+     4.800  Final values of the variables used in the benchmark:
+     4.800  
+     4.800  Int_Glob:            5
+     4.800  Bool_Glob:           1
+     4.800  Ch_1_Glob:           A
+     4.816  Ch_2_Glob:           B
+     4.816  Arr_1_Glob[8]:       7
+     4.816  Arr_2_Glob[8][7]:    2400010
+     4.816  Ptr_Glob->Discr:     0
+     4.816          ->Int_Comp:  17
+     4.816  Next_Ptr_Glob->Discr: 0
+     4.816          ->Int_Comp:  18
+     4.832  Int_1_Loc:           5
+     4.832  Int_2_Loc:           13
+     4.832  Int_3_Loc:           7
+     4.832  Enum_Loc:            1
+     4.832  Str_1_Loc:           DHRYSTONE PROGRAM, 1'ST STRING
+     4.832  Str_2_Loc:           DHRYSTONE PROGRAM, 2'ND STRING
+     4.848  
+     4.848  Runs             : 2400000
+     4.848  Cycles           : 573600151
+     4.848  Compiler Flags   : -march=rv32im_zicsr -O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2
+     4.864  Correct operation validated
+     4.864  DMIPS/MHz        : 2.381

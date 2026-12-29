@@ -1,7 +1,7 @@
 # Verification and test report: SS2W
 
 SS2W is a dual-issue, in-order RV32IMAC core with Zicsr, Zifencei and Zicntr, machine mode only.
-All results below belong to RTL commit `c5ac9bc`, where nothing else is stated. Simulator: Verilator 5.036.
+All results below belong to RTL commit `727f0d0`, where nothing else is stated. Simulator: Verilator 5.036.
 
 ## 1. Summary
 
@@ -9,12 +9,13 @@ All results below belong to RTL commit `c5ac9bc`, where nothing else is stated. 
 | :--- | :--- |
 | RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), with interrupts | **145 / 145** |
 | The same for the core built without interrupts (`IRQ_EN = 0`) | **145 / 145** |
-| Random programs compared with Spike | 48,000,769 instructions, 0 differences |
-| Debug halts at random moments | 370,720 halts, 0 failures |
+| Random programs compared with Spike | 24,000,007 instructions, 0 differences |
+| Debug halts at random moments | 370,498 halts, 0 failures |
 | Upstream `riscv-tests` (`d11abcf`) | 76 / 78, the other two test features this core does not have |
 | Repository regression (`run_tests.sh`) | 4 / 4 scripts, also with Verilator 5.020 and GCC 13.2 |
-| Planted bugs | 93: 87 found by the random programs, 2 by a directed test, 4 without a wrong result |
-| CoreMark and Dhrystone on the Arty A7-100T | validated, 5.285 CoreMark/MHz and 2.381 DMIPS/MHz at 110 MHz |
+| Planted bugs in the parts changed for 120 MHz | 36: 30 found by the random programs, 6 without a wrong result |
+| Planted bugs in the version before (`c5ac9bc`) | 93: 87 found by the random programs, 2 by a directed test, 4 without a wrong result |
+| CoreMark and Dhrystone on the Arty A7-100T | validated, 5.285 CoreMark/MHz and 2.381 DMIPS/MHz at 120 MHz |
 
 ## 2. Repository regression
 
@@ -60,7 +61,7 @@ Every test compares its results with values computed by the Sail RISC-V model.
 | Interrupts | 12 / 12 |
 | **Total** | **145 / 145** |
 
-Setup: [verif/](verif/). Full result: [verif/results/verification_c5ac9bc.txt](verif/results/verification_c5ac9bc.txt).
+Setup: [verif/](verif/). Full result: [verif/results/verification_727f0d0.txt](verif/results/verification_727f0d0.txt).
 
 ## 4. Comparison with Spike
 
@@ -73,24 +74,23 @@ they are produced, for every unit and both lanes.
 
 | Run | Memory | Instructions | Differences |
 | :--- | :--- | ---: | :---: |
-| Seeds 1000000 to 1001199 | answers at once | 12,000,204 | 0 |
-| Seeds 2000000 to 2001199 | random wait states | 12,000,187 | 0 |
-| Seeds 3000000 to 3001199, with predicted returns | answers at once | 12,000,195 | 0 |
-| Seeds 4000000 to 4001199, with predicted returns | random wait states | 12,000,183 | 0 |
+| Seeds 94001 to 94006, 95001 to 95006 | answers at once | 12,000,004 | 0 |
+| Seeds 1094001 to 1094006, 1095001 to 1095006 | random wait states | 12,000,003 | 0 |
+| Seeds 96001 to 96004, 1096001 to 1096004, very small target buffer | both | 8,000,001 | 0 |
 
 An `SC.W` after another store of the same hart may fail in the core and succeed in Spike; the
 specification allows both, and the bench counts these cases.
 
-Spike has no debug halts. `halt_stress` with 400 patterns of halts (370,720 halts) shows that none
+Spike has no debug halts. `halt_stress` with 400 patterns of halts (370,498 halts) shows that none
 drops or repeats an instruction.
 
-The programs of the first two runs seldom reached a *predicted* return; those of the last two do. `ret_align` covers it too: 150 generated
-variants with 960 calls each pass.
+The programs also reach predicted returns. `ret_align` covers those at every halfword position.
 
-**Planted bugs.** 93 errors were put into copies of the RTL, one at a time: forwarding to every unit,
-pairing, fetch, predictor, traps, interrupts, atomics, wait states. The random programs found 87. Two in the
-return stack were found by `ret_align` only. Four cannot give a wrong result, because a second condition catches
-them; one of these lets an interrupt wait for a divide, about 20 cycles. The list with reasons is in the results file.
+**Planted bugs.** 36 errors were put into copies of the RTL, one at a time, all in the logic that changed for 120 MHz.
+The random programs found 30, one of them only with the very small target buffer. Six cannot give a wrong result: two
+change nothing, four only change predictions, which execute corrects. The version before went through the same with 93
+planted bugs in all parts of the core; those were not repeated. Lists with reasons:
+[this version](verif/results/verification_727f0d0.txt), [the one before](verif/results/verification_c5ac9bc.txt).
 
 ## 5. Upstream riscv-tests
 
@@ -103,13 +103,13 @@ them; one of these lets an interrupt wait for a divide, about 20 cycles. The lis
 
 ## 6. Benchmarks on the board
 
-Digilent Arty A7-100T at 110 MHz, code and data in on-chip block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`.
+Digilent Arty A7-100T at 120 MHz, code and data in on-chip block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`.
 CoreMark uses the unmodified EEMBC sources. Dhrystone 2.1 is built without inlining.
 
 | Benchmark | Run | Cycles | Time from cycles | Time measured by the PC | Score |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| CoreMark 1.0 | 7,700 iterations, CRCs correct | 1,456,789,987 | 13.24 s | 13.23 s | **5.285 CoreMark/MHz** (581.4 CoreMark) |
-| Dhrystone 2.1 | 2,200,000 runs | 525,800,151 | 4.78 s | 4.78 s | **2.381 DMIPS/MHz** (261.9 DMIPS) |
+| CoreMark 1.0 | 8,400 iterations, CRCs correct | 1,589,264,792 | 13.24 s | 13.25 s | **5.285 CoreMark/MHz** (634.3 CoreMark) |
+| Dhrystone 2.1 | 2,400,000 runs | 573,600,151 | 4.78 s | 4.78 s | **2.381 DMIPS/MHz** (285.8 DMIPS) |
 
 The time measured by the PC is the interval between the UART lines printed at the start and at the
 end of the run.
@@ -123,12 +123,12 @@ Logs: [fpga/arty_bench/results/](fpga/arty_bench/results/).
 ## 7. FPGA implementation
 
 AMD Vivado 2023.2, `xc7a100tcsg324-1`, after place and route, timing met: worst setup slack
-+0.135 ns, worst hold slack +0.035 ns at 110 MHz. Core only:
++0.200 ns, worst hold slack +0.017 ns at 120 MHz. Core only:
 
 | Resource | Used |
 | :--- | ---: |
-| LUTs | 8,361 (8,141 logic, 220 memory) |
-| Registers | 3,347 |
+| LUTs | 7,831 (7,611 logic, 220 memory) |
+| Registers | 3,399 |
 | DSP blocks | 4 |
 | Block RAM | 2 x 36 Kbit, 2 x 18 Kbit |
 
@@ -136,8 +136,8 @@ AMD Vivado 2023.2, `xc7a100tcsg324-1`, after place and route, timing met: worst 
 
 ```bash
 ./run_tests.sh                                  # section 2, needs Verilator and a RISC-V GCC
-fpga/arty_bench/bench.sh -f 110                # CoreMark on the board
-fpga/arty_bench/bench.sh -b dhrystone -f 110   # Dhrystone on the board
+fpga/arty_bench/bench.sh -f 120                # CoreMark on the board
+fpga/arty_bench/bench.sh -b dhrystone -f 120   # Dhrystone on the board
 ```
 
 The architecture tests are described in [verif/README.md](verif/README.md).
