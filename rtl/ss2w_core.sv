@@ -217,7 +217,7 @@ module ss2w_core
     .clk, .rst, .ce, .imem_addr_e, .imem_addr_o, .imem_rdata_e, .imem_rdata_o,
     .rdr(rdr_q), .rdr_tgt(rdr_tgt_q), .q0_valid(q0v), .q1_valid(q1v), .q0, .q1, .pop, .f_pc,
     .t_en, .t_pc, .t_type, .t_call, .t_cond, .t_taken, .t_tgt, .t_bidx, .t_ctr,
-    .x_push, .x_pop, .x_link(x_seq));
+    .x_push, .x_pop, .x_link);
 
   // ==========================================================================
   // Pipeline registers
@@ -238,7 +238,7 @@ module ss2w_core
   logic            x_mem, x_mem_lane, x_load, x_store, x_uns, x_agu_lane, x_beat2;
   logic [1:0]      x_mw, sel_agu, sel_sd;
   logic [31:0]     x_agu_imm;
-  logic            x_cf, x_cf_lane, x_cf_br, x_cf_jal, x_cf_jalr, x_ptaken, x_tgt_ok, x_smis, x_call, x_ret;
+  logic            x_cf, x_cf_lane, x_cf_br, x_cf_jal, x_cf_jalr, x_ptaken, x_smis, x_call, x_ret;
   logic [2:0]      x_cf_f3;
   logic [31:1]     x_ptgt, x_tgt;
   logic [BHTW-1:0] x_bidx;
@@ -268,8 +268,13 @@ module ss2w_core
   // ==========================================================================
   logic        irq_req;
   logic [3:0]  irq_cause;
-  wire         blk      = x_wait || (xA_valid && x_ser) || dbg_freeze || rdr_q;
-  wire         take_irq = IRQ_EN && irq_req && q0v && !blk;
+  // The CSRs change one cycle after an instruction left X (see q_*). So a CSR or system
+  // instruction and an interrupt enter X only when it is empty, and nothing follows one of
+  // them for two cycles: each sees every earlier change, and nothing later sees old state.
+  logic        ser_q;
+  wire         irq_pend = IRQ_EN && irq_req;
+  wire         blk      = x_wait || (xA_valid && x_ser) || ser_q || dbg_freeze || rdr_q;
+  wire         take_irq = irq_pend && q0v && !blk && !xA_valid;
 
   dec_t dA_raw, dA, dB;
   assign dA_raw = dec(q0.instr);
@@ -350,7 +355,8 @@ module ss2w_core
   wire pairok = q1v && !take_irq && !dA.ser && !dA.div && !dB.ser && !dB.div &&
                 !(rcapA && rcapB) && !(memA && memB) && !(dA.mul && dB.mul) && !(rcapA && dB.store) &&
                 !rawAB && !wawAB && !(d_haz[2] || d_haz[3]);
-  wire issA = q0v && !blk && (take_irq || !(d_haz[0] || d_haz[1]));
+  wire ser_wait = (dA_raw.ser || irq_pend) && xA_valid;
+  wire issA = q0v && !blk && !ser_wait && (take_irq || !(d_haz[0] || d_haz[1]));
   wire issB = issA && pairok;
   assign pop = {issB, issA && !issB};
 
@@ -391,7 +397,8 @@ module ss2w_core
 
   // ---- control transfer: was the fetch right? -------------------------------
   wire        cf_taken = x_cf_br ? br_tk : (x_cf_jal || x_cf_jalr);
-  wire        cf_mis   = x_smis ||
+  wire        x_tgt_ok = (x_ptgt == x_tgt);
+  wire        cf_mis   = x_smis || (x_cf_jal && !(x_ptaken && x_tgt_ok)) ||
                          (x_cf_br   && (br_tk ? !(x_ptaken && x_tgt_ok) : x_ptaken)) ||
                          (x_cf_jalr && !(x_ptaken && x_ptgt == jsum[31:1]));
   wire [31:1] cf_next  = x_cf_br   ? (br_tk ? x_tgt : x_seq) :
@@ -468,17 +475,42 @@ module ss2w_core
   endcase
   wire csr_wr = x_csr && !((csr_fn != 2'b01) && (xA_instr[19:15] == 5'd0));
   wire x_cf_done = commitA && x_cf && !x_trapc && !to_debug && (!x_cf_lane || commitB);
+  // What changes the CSRs leaves X through registers and takes effect one cycle later.
+  logic        q_csr_we, q_trap, q_mret, q_int, q_evb, q_evt, q_evl, q_evs;
+  logic [1:0]  q_retire;
+  logic [11:0] q_csr_addr;
+  logic [31:0] q_csr_wdata, q_tval;
+  logic [31:1] q_epc;
+  logic [3:0]  q_cause;
+  always_ff @(posedge clk) begin
+    if (rst) begin
+      q_csr_we <= 1'b0; q_trap <= 1'b0; q_mret <= 1'b0; q_retire <= 2'd0; ser_q <= 1'b0;
+      q_evb <= 1'b0; q_evt <= 1'b0; q_evl <= 1'b0; q_evs <= 1'b0;
+    end else if (ce) begin
+      q_csr_we <= retA && csr_wr;
+      q_trap   <= x_trap;
+      q_mret   <= retA && x_ser && x_mret;
+      q_retire <= {1'b0, retA} + {1'b0, commitB};
+      ser_q    <= commitA && x_ser;
+      q_evb    <= x_cf_done && x_cf_br;
+      q_evt    <= x_cf_done && x_cf_br && br_tk;
+      q_evl    <= (x_mem && x_load && (x_mem_lane ? commitB : retA)) || (retA && x_amo && !x_sc);
+      q_evs    <= (x_mem && x_store && commitA) || (retA && x_amo && !x_lr);
+    end
+    if (ce) begin
+      q_csr_addr <= xA_instr[31:20]; q_csr_wdata <= csr_wval;
+      q_cause <= x_cause; q_int <= x_int; q_epc <= xA_pc; q_tval <= x_tval;
+    end
+  end
   three_sipp_esr_csr #(.MISA_VAL((32'b01 << 30) | (1 << 12) | (1 << 8) | (1 << 2) | (1 << 0)),
                        .MIE_MASK(IRQ_EN ? 32'h0000_0888 : 32'd0)) u_csr (
-    .clk, .rst, .csr_addr(xA_instr[31:20]), .csr_rdata,
-    .csr_we(ce && retA && csr_wr), .csr_wdata(csr_wval),
+    .clk, .rst, .csr_addr(q_csr_we ? q_csr_addr : xA_instr[31:20]), .csr_rdata,
+    .csr_we(ce && q_csr_we), .csr_wdata(q_csr_wdata),
     .priv_o(), .fetch_m_o(), .data_m_o(), .mmwp_o(), .mml_o(), .pmpcfg_o(), .pmpaddr_o(),
-    .trap_set(ce && x_trap), .trap_cause({1'b0, x_cause}), .trap_interrupt(x_int),
-    .trap_epc({xA_pc, 1'b0}), .trap_tval(x_tval),
-    .mret(ce && retA && x_ser && x_mret), .retire(ce ? {1'b0, retA} + {1'b0, commitB} : 2'd0),
-    .ev_branch(ce && x_cf_done && x_cf_br), .ev_brtaken(ce && x_cf_done && x_cf_br && br_tk),
-    .ev_load(ce && ((x_mem && x_load && (x_mem_lane ? commitB : retA)) || (retA && x_amo && !x_sc))),
-    .ev_store(ce && ((x_mem && x_store && commitA) || (retA && x_amo && !x_lr))),
+    .trap_set(ce && q_trap), .trap_cause({1'b0, q_cause}), .trap_interrupt(q_int),
+    .trap_epc({q_epc, 1'b0}), .trap_tval(q_tval),
+    .mret(ce && q_mret), .retire(ce ? q_retire : 2'd0),
+    .ev_branch(ce && q_evb), .ev_brtaken(ce && q_evt), .ev_load(ce && q_evl), .ev_store(ce && q_evs),
     .irq_timer(IRQ_EN && irq_timer), .irq_soft(IRQ_EN && irq_soft), .irq_ext(IRQ_EN && irq_ext),
     .tw_o(), .mtvec_o(mtvec_w), .mepc_o(mepc_w), .irq_req, .irq_cause);
 
@@ -506,8 +538,12 @@ module ss2w_core
     t_bidx  <= x_bidx;
     t_ctr   <= x_ctr;
   end
-  assign x_push = x_cf_done && x_call;
-  assign x_pop  = x_cf_done && x_ret;
+  logic [31:1] x_link;
+  always_ff @(posedge clk) if (rst) begin x_push <= 1'b0; x_pop <= 1'b0; end else if (ce) begin
+    x_push <= x_cf_done && x_call;
+    x_pop  <= x_cf_done && x_ret;
+    x_link <= x_seq;
+  end
 
   // ---- data memory -----------------------------------------------------------------
   wire [31:0] st_raw = (x_mw == 2'd0) ? {24'b0, sd[7:0]} : (x_mw == 2'd1) ? {16'b0, sd[15:0]} : sd;
@@ -606,8 +642,7 @@ module ss2w_core
       x_ptgt     <= qc.ptgt;
       x_tgt      <= pcimmC[31:1];
       x_seq      <= seqC[31:1];
-      x_tgt_ok   <= (qc.ptgt == pcimmC[31:1]);
-      x_smis     <= dc.jal ? !(qc.ptaken && qc.ptgt == pcimmC[31:1]) : !(dc.br || dc.jalr);
+      x_smis     <= !(dc.br || dc.jal || dc.jalr);     // not a control transfer: fetch is corrected after it
       x_bidx     <= qc.bidx;
       x_ctr      <= qc.ctr;
       x_call     <= (dc.jal || dc.jalr) && linkrd;

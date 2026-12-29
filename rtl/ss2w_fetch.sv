@@ -47,7 +47,7 @@ module ss2w_fetch
   input  logic [31:1] t_tgt,
   input  logic [BHTW-1:0] t_bidx,
   input  logic [1:0]  t_ctr,
-  // return stack as execute sees it
+  // return stack as execute sees it: one cycle after a call or return left X
   input  logic        x_push, x_pop,
   input  logic [31:1] x_link
 );
@@ -76,13 +76,19 @@ module ss2w_fetch
   wire [31:0] w1 = b0 ? imem_rdata_e : imem_rdata_o;
   wire [15:0] hw0 = w0[15:0], hw1 = w0[31:16], hw2 = w1[15:0], hw3 = w1[31:16];
 
+  // 16-bit codes of Zcb are not part of this core: they trap like every other code that
+  // does not exist. An illegal 16-bit code goes on unexpanded, so that mtval shows it.
+  function automatic logic zcb(input logic [15:0] r);
+    zcb = (r[1:0] == 2'b00 && r[15:13] == 3'b100) || (r[1:0] == 2'b01 && r[15:10] == 6'b100111);
+  endfunction
+
   // ---- first instruction -------------------------------------------------------
   wire [15:0] r0  = p0 ? hw1 : hw0;
   wire [31:0] wd0 = p0 ? {hw2, hw1} : {hw1, hw0};
   wire        c0  = (r0[1:0] != 2'b11);
   logic [31:0] e0; logic e0c, e0i;
   three_sipp_esr_rvc u_rvc0 (.instr16(r0), .instr32(e0), .is_compressed(e0c), .decomp_illegal(e0i));
-  wire [31:0] i0 = c0 ? (e0i ? 32'd0 : e0) : wd0;
+  wire [31:0] i0 = c0 ? ((e0i || zcb(r0)) ? {16'd0, r0} : e0) : wd0;
 
   // ---- second instruction: one halfword after a 16-bit one, two after a 32-bit one ---
   wire [15:0] r1c  = p0 ? hw2 : hw1;                  // after a 16-bit instruction
@@ -97,7 +103,8 @@ module ss2w_fetch
     wire c1c = (r1c[1:0] != 2'b11), c1n = (r1n[1:0] != 2'b11);
     assign c1     = c0 ? c1c : c1n;
     assign avail1 = c0 || !p0 || c1n;
-    assign i1     = c0 ? (c1c ? (e1ci ? 32'd0 : e1c) : wd1c) : (c1n ? (e1ni ? 32'd0 : e1n) : wd1n);
+    assign i1     = c0 ? (c1c ? ((e1ci || zcb(r1c)) ? {16'd0, r1c} : e1c) : wd1c)
+                       : (c1n ? ((e1ni || zcb(r1n)) ? {16'd0, r1n} : e1n) : wd1n);
   end else begin : g_nopair
     assign c1     = 1'b0;
     assign avail1 = !c0 && !p0 && (hw2[1:0] == 2'b11);
@@ -241,17 +248,21 @@ module ss2w_fetch
   wire f_push = (f_first && ent0.call) || (f_second && entx.call);
   wire f_pop  = ((f_first && ent0.typ == BT_RET) || (f_second && entx.typ == BT_RET)) && !f_push;
   wire [31:1] f_link = f_first ? pc1 : pc2;
-  wire [2:0] fbelow = fptr - 3'd2, xtop = xptr - 3'd1;
+  wire [2:0] fbelow = fptr - 3'd2;
+  wire       xpop_ok = x_pop && !x_push && (xcnt != 4'd0);
+  wire [2:0] xptr_n  = x_push ? xptr + 3'd1 : xpop_ok ? xptr - 3'd1 : xptr;
+  wire [3:0] xcnt_n  = x_push ? ((xcnt != 4'd8) ? xcnt + 4'd1 : xcnt) : xpop_ok ? xcnt - 4'd1 : xcnt;
+  wire [2:0] xtop    = xptr_n - 3'd1;
   always_ff @(posedge clk) begin
     if (ce && f_push) ras[fptr] <= f_link;
     if (ce && x_push) ras[xptr] <= x_link;
     if (rst) begin
       fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; ras_top <= '0;
     end else if (ce) begin
-      if (x_push) begin xptr <= xptr + 3'd1; if (xcnt != 4'd8) xcnt <= xcnt + 4'd1; end
-      else if (x_pop && xcnt != 4'd0) begin xptr <= xptr - 3'd1; xcnt <= xcnt - 4'd1; end
+      xptr <= xptr_n; xcnt <= xcnt_n;
       if (rdr) begin
-        fptr <= xptr; fcnt <= xcnt; ras_top <= ras[xtop];
+        // the correction and the report of the instruction that caused it arrive together
+        fptr <= xptr_n; fcnt <= xcnt_n; ras_top <= x_push ? x_link : ras[xtop];
       end else if (f_push) begin
         ras_top <= f_link; fptr <= fptr + 3'd1; if (fcnt != 4'd8) fcnt <= fcnt + 4'd1;
       end else if (f_pop) begin

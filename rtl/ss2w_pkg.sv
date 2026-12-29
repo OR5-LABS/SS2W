@@ -6,7 +6,7 @@ package ss2w_pkg;
 
   // one instruction in the queue between fetch and decode
   typedef struct packed {
-    logic [31:0]     instr;                 // expanded to 32 bits; an illegal 16-bit code is 0
+    logic [31:0]     instr;                 // expanded to 32 bits; an illegal 16-bit code stays as it is
     logic [31:1]     pc;
     logic            comp;                  // it was a 16-bit instruction
     logic            ptaken;                // fetch went on at ptgt after it
