@@ -126,64 +126,57 @@ module ss2w_core
     endcase
   endfunction
 
+  // What selects data (use*, passb, alt, auipc, wr) looks at the opcode only: an instruction
+  // that turns out to be illegal traps, and nothing it selected is used.
   function automatic dec_t dec(input logic [31:0] i);
-    logic [6:0] op; logic [2:0] f3; logic [6:0] f7; logic [4:0] f5; logic ok;
+    logic [6:0] op; logic [2:0] f3; logic [6:0] f7; logic [4:0] f5;
+    logic o_lui, o_auipc, o_jal, o_jalr, o_br, o_ld, o_st, o_imm, o_op, o_sys, o_fence, o_amo, f7z, f7s, known, sys_ok, amo_ok;
     op = i[6:0]; f3 = i[14:12]; f7 = i[31:25]; f5 = i[31:27];
-    dec = '0; ok = 1'b1;
-    unique case (op)
-      OP_LUI:   begin dec.lui = 1'b1;   dec.passb = 1'b1; dec.wr = 1'b1; end
-      OP_AUIPC: begin dec.auipc = 1'b1; dec.wr = 1'b1; end        // the ALU adds pc and immediate
-      OP_JAL:   begin dec.jal = 1'b1;   dec.passb = 1'b1; dec.wr = 1'b1; end
-      OP_JALR:  begin dec.jalr = 1'b1;  dec.passb = 1'b1; dec.wr = 1'b1; dec.use1 = 1'b1; ok = (f3 == 3'b000); end
-      OP_BRANCH: begin dec.br = 1'b1; dec.use1 = 1'b1; dec.use2 = 1'b1; ok = (f3[2:1] != 2'b01); end
-      OP_LOAD:  begin dec.load = 1'b1; dec.use1 = 1'b1; dec.wr = 1'b1; ok = (f3 != 3'b011) && (f3 < 3'b110); end
-      OP_STORE: begin dec.store = 1'b1; dec.use1 = 1'b1; dec.use2 = 1'b1; ok = (f3 < 3'b011); end
-      OP_OPIMM: begin
-        dec.alu = 1'b1; dec.use1 = 1'b1; dec.wr = 1'b1;
-        if (f3 == 3'b001) ok = (f7 == 7'd0);
-        if (f3 == 3'b101) begin ok = (f7 == 7'b0000000) || (f7 == 7'b0100000); dec.alt = f7[5]; end
-      end
-      OP_OP: begin
-        dec.use1 = 1'b1; dec.use2 = 1'b1; dec.wr = 1'b1;
-        if (f7 == 7'b0000001) begin dec.div = f3[2]; dec.mul = !f3[2]; end
-        else begin
-          dec.alu = 1'b1; dec.alt = f7[5];
-          ok = (f7 == 7'd0) || (f7 == 7'b0100000 && (f3 == 3'b000 || f3 == 3'b101));
-        end
-      end
-      OP_SYSTEM: begin
-        dec.ser = 1'b1;
-        if (f3 == 3'b000) begin
-          unique case (i[31:20])
-            12'h000: dec.ecall  = 1'b1;
-            12'h001: dec.ebreak = 1'b1;
-            12'h302: dec.mret   = 1'b1;
-            12'h105: ;                                   // WFI completes at once
-            default: ok = 1'b0;
-          endcase
-        end else begin
-          dec.csr = 1'b1; dec.wr = 1'b1; dec.use1 = !f3[2];
-          // a CSR this core does not have, or a write to a read-only one
-          ok = (f3 != 3'b100) && csr_exists(i[31:20]) &&
-               !((f3[1:0] == 2'b01 || i[19:15] != 5'd0) && i[31:30] == 2'b11);
-        end
-      end
-      OP_FENCE: begin dec.ser = 1'b1; dec.fencei = (f3 == 3'b001); ok = (f3 <= 3'b001); end
-      OP_AMO: begin
-        dec.ser = 1'b1; dec.amo = 1'b1; dec.wr = 1'b1; dec.use1 = 1'b1; dec.use2 = (f5 != 5'b00010);
-        ok = (f3 == 3'b010) &&
+    o_lui = (op == OP_LUI);      o_auipc = (op == OP_AUIPC); o_jal = (op == OP_JAL);     o_jalr = (op == OP_JALR);
+    o_br  = (op == OP_BRANCH);   o_ld = (op == OP_LOAD);     o_st = (op == OP_STORE);    o_imm = (op == OP_OPIMM);
+    o_op  = (op == OP_OP);       o_sys = (op == OP_SYSTEM);  o_fence = (op == OP_FENCE); o_amo = (op == OP_AMO);
+    f7z = (f7 == 7'd0); f7s = (f7 == 7'b0100000);
+    dec = '0;
+    dec.lui   = o_lui;  dec.auipc = o_auipc;  dec.jal = o_jal;
+    dec.jalr  = o_jalr && (f3 == 3'b000);
+    dec.br    = o_br && (f3[2:1] != 2'b01);
+    dec.load  = o_ld && (f3 != 3'b011) && (f3 < 3'b110);
+    dec.store = o_st && (f3 < 3'b011);
+    dec.mul   = o_op && (f7 == 7'b0000001) && !f3[2];
+    dec.div   = o_op && (f7 == 7'b0000001) &&  f3[2];
+    dec.alu   = (o_imm && ((f3[1:0] != 2'b01) || f7z || (f7s && f3[2]))) ||
+                (o_op  && (f7z || (f7s && (f3 == 3'b000 || f3 == 3'b101))));
+    known     = o_lui || o_auipc || o_jal || dec.jalr || dec.br || dec.load || dec.store || dec.mul || dec.div || dec.alu;
+    dec.ser   = !known;
+    // system and atomic instructions
+    dec.csr    = o_sys && (f3 != 3'b000);
+    dec.ecall  = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h000);
+    dec.ebreak = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h001);
+    dec.mret   = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h302);
+    // a CSR this core does not have, or a write to a read-only one, is illegal; WFI (105) completes at once
+    sys_ok = o_sys && ((f3 == 3'b000) ? (dec.ecall || dec.ebreak || dec.mret || i[31:20] == 12'h105)
+                     : ((f3 != 3'b100) && csr_exists(i[31:20]) && !((f3[1:0] == 2'b01 || i[19:15] != 5'd0) && i[31:30] == 2'b11)));
+    amo_ok = o_amo && (f3 == 3'b010) &&
              ((f5 == 5'b00010 && i[24:20] == 5'd0) ||                      // LR.W
               (f5 == 5'b00011) || (f5 == 5'b00001) ||                      // SC, SWAP
               (f5 == 5'b00000) || (f5 == 5'b00100) ||                      // ADD, XOR
               (f5 == 5'b01100) || (f5 == 5'b01000) ||                      // AND, OR
               (f5 == 5'b10000) || (f5 == 5'b10100) ||                      // MIN, MAX
               (f5 == 5'b11000) || (f5 == 5'b11100));                       // MINU, MAXU
-      end
-      default: ok = 1'b0;
-    endcase
-    if (!ok) begin dec = '0; dec.ser = 1'b1; dec.ill = 1'b1; end
-    if (i[11:7] == 5'd0) dec.wr = 1'b0;
+    dec.amo    = amo_ok;
+    dec.fencei = o_fence && (f3 == 3'b001);
+    dec.ill    = !known && !sys_ok && !amo_ok && !(o_fence && (f3 <= 3'b001));
+    // data selection
+    dec.passb = o_lui || o_jal || o_jalr;
+    dec.use1  = o_jalr || o_br || o_ld || o_st || o_imm || o_op || o_amo || (o_sys && !f3[2] && f3 != 3'b000);
+    dec.use2  = o_br || o_st || o_op || (o_amo && f5 != 5'b00010);
+    dec.wr    = (o_lui || o_auipc || o_jal || o_jalr || o_ld || o_imm || o_op || o_amo || dec.csr) && (i[11:7] != 5'd0);
+    dec.alt   = f7[5] && (o_op || (o_imm && f3 == 3'b101));
   endfunction
+  // operand b of an instruction that does not use rs2, and the ALU function, from opcode bits
+  function automatic logic is_link(input logic [31:0] i);  is_link  = i[6] && i[2]; endfunction           // JAL, JALR
+  function automatic logic is_upper(input logic [31:0] i); is_upper = i[4] && i[2]; endfunction           // LUI, AUIPC
+  function automatic logic is_arith(input logic [31:0] i); is_arith = i[4] && !i[2]; endfunction          // OP, OP-IMM
 
   function automatic logic [31:0] mux3(input logic [1:0] s, input logic [31:0] op, wa, wb);
     mux3 = s[1] ? wb : s[0] ? wa : op;
@@ -276,9 +269,8 @@ module ss2w_core
   wire         blk      = x_wait || (xA_valid && x_ser) || ser_q || dbg_freeze || rdr_q;
   wire         take_irq = irq_pend && q0v && !blk && !xA_valid;
 
-  dec_t dA_raw, dA, dB;
-  assign dA_raw = dec(q0.instr);
-  assign dA     = take_irq ? '0 : dA_raw;
+  dec_t dA, dB;
+  assign dA     = dec(q0.instr);
   assign dB     = dec(q1.instr);
 
   wire [4:0] rs1A = q0.instr[19:15], rs2A = q0.instr[24:20], rdA = q0.instr[11:7];
@@ -341,8 +333,8 @@ module ss2w_core
   wire [31:0] pcimmB = {q1.pc, 1'b0} + (q1.instr[3] ? imm_j(q1.instr) : imm_b(q1.instr));
   wire [31:0] seqA   = {q0.pc, 1'b0} + (q0.comp ? 32'd2 : 32'd4);
   wire [31:0] seqB   = {q1.pc, 1'b0} + (q1.comp ? 32'd2 : 32'd4);
-  wire [31:0] bvalA  = (dA.jal || dA.jalr) ? seqA : (dA.lui || dA.auipc) ? imm_u(q0.instr) : imm_i(q0.instr);
-  wire [31:0] bvalB  = (dB.jal || dB.jalr) ? seqB : (dB.lui || dB.auipc) ? imm_u(q1.instr) : imm_i(q1.instr);
+  wire [31:0] bvalA  = is_link(q0.instr) ? seqA : is_upper(q0.instr) ? imm_u(q0.instr) : imm_i(q0.instr);
+  wire [31:0] bvalB  = is_link(q1.instr) ? seqB : is_upper(q1.instr) ? imm_u(q1.instr) : imm_i(q1.instr);
 
   // pairing
   wire cfA   = dA.br || dA.jal || dA.jalr;
@@ -353,10 +345,10 @@ module ss2w_core
   wire memB  = dB.load || dB.store;
   wire rawAB = dA.wr && ((dB.use1 && rs1B == rdA) || (dB.use2 && rs2B == rdA));
   wire wawAB = dA.wr && dB.wr && (rdA == rdB);
-  wire pairok = q1v && !take_irq && !dA.ser && !dA.div && !dB.ser && !dB.div &&
+  wire pairok = q1v && !irq_pend && !dA.ser && !dA.div && !dB.ser && !dB.div &&
                 !(rcapA && rcapB) && !(memA && memB) && !(dA.mul && dB.mul) && !(rcapA && dB.store) &&
                 !rawAB && !wawAB && !(d_haz[2] || d_haz[3]);
-  wire ser_wait = (dA_raw.ser || irq_pend) && xA_valid;
+  wire ser_wait = (dA.ser || irq_pend) && xA_valid;
   wire issA = q0v && !blk && !ser_wait && (take_irq || !(d_haz[0] || d_haz[1]));
   wire issB = issA && pairok;
   assign pop = {issB, issA && !issB};
@@ -451,7 +443,7 @@ module ss2w_core
   // ---- traps ------------------------------------------------------------------
 `ifdef RISCV_DEBUG
   logic      dcsr_ebreakm;
-  wire       to_debug = x_ser && x_ebreak && dcsr_ebreakm && !dbg_mode;
+  wire       to_debug = x_ser && x_ebreak && !x_int && dcsr_ebreakm && !dbg_mode;
 `else
   wire       to_debug = 1'b0;
 `endif
@@ -571,6 +563,7 @@ module ss2w_core
   // D -> X
   // ==========================================================================
   wire vA = issA && !rdr_d;
+  wire vI = vA && !take_irq;                            // an instruction, not an interrupt
   wire vB = issB && !rdr_d;
   wire        d_mem_b  = !(memA || dA.amo);              // the address unit serves B
   wire        d_cf_b   = !rcapA;
@@ -611,11 +604,11 @@ module ss2w_core
       xA_instr <= q0.instr;                 xB_instr <= q1.instr;
       xA_comp  <= q0.comp;                  xB_comp  <= q1.comp;
       xA_rd    <= rdA;                      xB_rd    <= rdB;
-      xA_we    <= vA && dA.wr;              xB_we    <= vB && dB.wr;
+      xA_we    <= vI && dA.wr;              xB_we    <= vB && dB.wr;
       xA_late  <= dA.load || dA.mul || dA.div || dA.csr || dA.amo;
       xB_late  <= dB.load || dB.mul;
-      xA_aop   <= dA.alu ? q0.instr[14:12] : 3'b000;
-      xB_aop   <= dB.alu ? q1.instr[14:12] : 3'b000;
+      xA_aop   <= is_arith(q0.instr) ? q0.instr[14:12] : 3'b000;
+      xB_aop   <= is_arith(q1.instr) ? q1.instr[14:12] : 3'b000;
       xA_alt   <= dA.alt;                   xB_alt   <= dB.alt;
       xA_passb <= dA.passb;                 xB_passb <= dB.passb;
       opA_a    <= dA.auipc ? {q0.pc, 1'b0} : d_val[0];
@@ -624,7 +617,7 @@ module ss2w_core
       opB_b    <= dB.use2 ? d_val[3] : bvalB;
       selA_a   <= d_selA_a;  selA_b <= d_selA_b;  selB_a <= d_selB_a;  selB_b <= d_selB_b;
       // address unit
-      x_mem      <= vA && (memA || (pairok && memB));
+      x_mem      <= vI && (memA || (pairok && memB));
       x_mem_lane <= d_mem_b;
       x_agu_lane <= d_mem_b;
       x_load     <= d_mem_b ? dB.load : dA.load;
@@ -636,7 +629,7 @@ module ss2w_core
       sel_agu    <= unit(d_mem_b, d_selA_a, d_selB_a);
       sel_sd     <= unit(d_mem_b, d_selA_b, d_selB_b);
       // control transfer
-      x_cf       <= vA && (rcapA || (pairok && rcapB));
+      x_cf       <= vI && (rcapA || (pairok && rcapB));
       x_cf_lane  <= d_cf_b;
       x_cf_br    <= dc.br;  x_cf_jal <= dc.jal;  x_cf_jalr <= dc.jalr;
       x_cf_f3    <= qc.instr[14:12];
@@ -654,7 +647,7 @@ module ss2w_core
       sel_cb     <= unit(d_cf_b, d_selA_b, d_selB_b);
       sel_ja     <= unit(d_cf_b, d_selA_a, d_selB_a);
       // multiplier
-      x_mul      <= vA && (dA.mul || (pairok && dB.mul));
+      x_mul      <= vI && (dA.mul || (pairok && dB.mul));
       x_mul_lane <= d_mul_b;
       x_mul_f3   <= d_mul_b ? q1.instr[13:12] : q0.instr[13:12];
       sel_ma     <= unit(d_mul_b, d_selA_a, d_selB_a);
@@ -662,7 +655,7 @@ module ss2w_core
       // alone
       x_ser      <= dA.ser || take_irq;
       x_csr      <= dA.csr;   x_ecall <= dA.ecall;  x_ebreak <= dA.ebreak;  x_mret <= dA.mret;
-      x_ill      <= dA.ill;   x_amo   <= dA.amo;    x_div    <= dA.div;
+      x_ill      <= dA.ill;   x_amo   <= dA.amo && !take_irq;    x_div    <= dA.div && !take_irq;
       x_int      <= take_irq; x_int_cause <= irq_cause;
     end
   end

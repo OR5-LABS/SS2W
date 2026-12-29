@@ -149,14 +149,13 @@ module ss2w_fetch
   bent_t entx; assign entx = x1w0 ? ent0 : ent1;
   wire [1:0] ctrx = x1w0 ? ctr0 : ctr1;
   wire [BHTW-1:0] bixx = x1w0 ? bix0 : bix1;
-  wire hit0 = m0 && (ent0.hw == p0);
-  wire hit1 = x1w0 ? (m0 && ent0.hw) : (m1 && (ent1.hw == n0[0]));
-  wire t0 = hit0 && tk(ent0.typ, ctr0, ras_ok);
-  wire t1 = hit1 && tk(entx.typ, ctrx, ras_ok);
+  // "a taken transfer is predicted at halfword k of the block", from the predictor alone
+  wire tkw0 = m0 && tk(ent0.typ, ctr0, ras_ok), tkw1 = m1 && tk(ent1.typ, ctr1, ras_ok);
+  wire [3:0] tkp = {tkw1 && ent1.hw, tkw1 && !ent1.hw, tkw0 && ent0.hw, tkw0 && !ent0.hw};
+  wire t0 = p0 ? tkp[1] : tkp[0];
+  wire t1 = p0 ? (c0 ? tkp[2] : tkp[3]) : (c0 ? tkp[1] : tkp[2]);
   wire [31:1] tgt0 = (ent0.typ == BT_RET) ? ras_top : ent0.tgt;
   wire [31:1] tgt1 = (entx.typ == BT_RET) ? ras_top : entx.tgt;
-  wire [31:3] te0  = (ent0.typ == BT_RET) ? ras_te : ent0.te;
-  wire [31:3] te1  = (entx.typ == BT_RET) ? ras_te : entx.te;
 
   // ---- queue -------------------------------------------------------------------
   // A shift queue: the two oldest instructions are always in ent[0] and ent[1], so decode
@@ -165,9 +164,6 @@ module ss2w_fetch
   logic [2:0] cnt;
   wire push0 = !rdr && (cnt <= 3'd3);
   wire push1 = push0 && (cnt <= 3'd2) && avail1 && !t0;
-  wire taken = push0 && (t0 || (push1 && t1));
-  wire [31:1] ptgt = t0 ? tgt0 : tgt1;
-  wire [31:3] pte  = t0 ? te0 : te1;
   assign q0 = ent[0];
   assign q1 = ent[1];
   assign q0_valid = (cnt != 3'd0);
@@ -191,29 +187,39 @@ module ss2w_fetch
   end
 
   // ---- next address ----------------------------------------------------------------
-  // halfword at which the next block starts, counted from the start of this one
-  wire [2:0] n = push1 ? n1 : push0 ? n0 : {2'b00, p0};
-  logic [31:1] pc_n;
-  logic [28:0] ei, oi;                       // index of the even and of the odd word to read
+  // All candidates are ready early, one of six select lines picks the address at the end:
+  // correction, target of the entry of the first or of the second word, or 0, 1 or 2 words
+  // further on. The select lines come straight from the lengths and the predictions.
   wire [28:0] hb = b0 ? h1 : h, hb1 = b0 ? h2 : h1;   // even index of the words wa and wa2; h1 is that of wa1
-  always_comb begin
-    if (rdr) begin
-      pc_n = rdr_tgt; oi = rdr_tgt[31:3]; ei = evn(rdr_tgt);
-    end else if (taken) begin
-      pc_n = ptgt;    oi = ptgt[31:3];    ei = pte;
-    end else unique case (n[2:1])
-      2'd0:    begin pc_n = {wa,  n[0]}; oi = h;            ei = hb;           end
-      2'd1:    begin pc_n = {wa1, n[0]}; oi = b0 ? h1 : h;  ei = h1;           end
-      default: begin pc_n = {wa2, 1'b0}; oi = h1;           ei = hb1;          end
-    endcase
-  end
+  wire room1 = (cnt <= 3'd3), room2 = (cnt <= 3'd2);
+  wire tw0   = room1 && (t0 || (room2 && x1w0 && t1));
+  wire tw1   = room2 && !t0 && !x1w0 && avail1 && t1;
+  wire notk  = !tw0 && !tw1;
+  // words to go on when nothing is predicted taken
+  wire [2:0] n = (room2 && avail1) ? n1 : room1 ? n0 : {2'b00, p0};
+  wire [5:0] asel = {rdr, !rdr && tw0, !rdr && tw1, !rdr && notk && n[2], !rdr && notk && n[1] && !n[2], !rdr && notk && n[2:1] == 2'd0};
+  wire [31:1] tw0_tgt = (ent0.typ == BT_RET) ? ras_top : ent0.tgt, tw1_tgt = (ent1.typ == BT_RET) ? ras_top : ent1.tgt;
+  wire [31:3] tw0_te  = (ent0.typ == BT_RET) ? ras_te  : ent0.te,  tw1_te  = (ent1.typ == BT_RET) ? ras_te  : ent1.te;
+  function automatic logic [28:0] pick(input logic [5:0] s, input logic [28:0] c5, c4, c3, c2, c1, c0);
+    pick = ({29{s[5]}} & c5) | ({29{s[4]}} & c4) | ({29{s[3]}} & c3) | ({29{s[2]}} & c2) | ({29{s[1]}} & c1) | ({29{s[0]}} & c0);
+  endfunction
+  wire [28:0] r_ei = evn(rdr_tgt), r_oi = rdr_tgt[31:3];
+  wire [28:0] h01  = b0 ? h1 : h;                     // odd index of the word wa1
+  wire [28:0] ei = pick(asel, r_ei, tw0_te,        tw1_te,        hb1, h1,  hb);
+  wire [28:0] oi = pick(asel, r_oi, tw0_tgt[31:3], tw1_tgt[31:3], h1,  h01, h);
+  wire [31:1] pc_n = rdr ? rdr_tgt : tw0 ? tw0_tgt : tw1 ? tw1_tgt :
+                     n[2] ? {wa2, 1'b0} : n[1] ? {wa1, n[0]} : {wa, n[0]};
   assign imem_addr_e = {ei, 3'b000};
   assign imem_addr_o = {oi, 3'b100};
   always_ff @(posedge clk) if (rst) pc_q <= RESET_PC[31:1]; else if (ce) pc_q <= pc_n;
 
   // ---- predictor memories -------------------------------------------------------------
   logic [BHTW-1:0] ghist;
-  wire [BHTW-1:0] bix_e = ei[BHTW-1:0] ^ ghist, bix_o = oi[BHTW-1:0] ^ ghist;
+  // the history is mixed in before the selection, not behind it
+  wire [28:0] gh = 29'(ghist);
+  wire [28:0] bix_ew = pick(asel, r_ei ^ gh, tw0_te ^ gh, tw1_te ^ gh, hb1 ^ gh, h1 ^ gh, hb ^ gh);
+  wire [28:0] bix_ow = pick(asel, r_oi ^ gh, tw0_tgt[31:3] ^ gh, tw1_tgt[31:3] ^ gh, h1 ^ gh, h01 ^ gh, h ^ gh);
+  wire [BHTW-1:0] bix_e = bix_ew[BHTW-1:0], bix_o = bix_ow[BHTW-1:0];
   (* ram_style = "block" *) logic [EW-1:0] btb_e [0:(1<<BTB_BITS)-1];
   (* ram_style = "block" *) logic [EW-1:0] btb_o [0:(1<<BTB_BITS)-1];
   (* ram_style = "block" *) logic [1:0]    bht_e [0:(1<<BHTW)-1];
