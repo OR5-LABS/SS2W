@@ -38,7 +38,8 @@ module ss2w_core
   input  logic              rst,
   // While mem_stall is high the core stands still and starts no access (MEM_STALL = 1).
   // A memory raises it in the cycles after an access that it cannot answer at once; the
-  // data must be there in the first cycle in which mem_stall is low again.
+  // data must be there in the first cycle in which mem_stall is low again. Both memories keep
+  // their read data until the next read.
   input  logic              mem_stall,
   // instruction memory, clocked: data one cycle after the address
   output logic              imem_en,       // the two addresses are read in this cycle
@@ -100,7 +101,12 @@ module ss2w_core
 `endif
 );
   localparam logic [6:0] OP_AMO = 7'b0101111;
-  wire ce = !(MEM_STALL && mem_stall);
+  // A load or store over a word boundary does its second word in the cycle after it left X.
+  // The whole core stands still in that cycle (b2_q), so that no other decision has to wait
+  // for the address of the access.
+  logic b2_q, b2_load;
+  wire ce_ext = !(MEM_STALL && mem_stall);
+  wire ce     = ce_ext && !b2_q;
   assign imem_en = ce;
 
   // ==========================================================================
@@ -224,13 +230,13 @@ module ss2w_core
   logic            xA_we, xB_we;            // writes a register (not x0)
   logic            xA_late, xB_late;        // the result comes in W
   logic [2:0]      xA_aop, xB_aop;          // ALU function
-  logic            xA_alt, xB_alt, xA_passb, xB_passb;
+  logic            xA_alt, xB_alt;
   logic [31:0]     opA_a, opA_b, opB_a, opB_b;
   logic [1:0]      selA_a, selA_b, selB_a, selB_b;       // 0 register, 1 wA_alu, 2 wB_alu, 3 late_q
   // Units that either instruction can use have their own operand registers: the choice
   // between A and B is made in D.
   logic [31:0]     u_agu, u_sd, u_ca, u_cb, u_ma, u_mb;
-  logic            x_mem, x_mem_lane, x_load, x_store, x_uns, x_beat2;
+  logic            x_mem, x_mem_lane, x_load, x_store, x_uns;
   logic [1:0]      x_mw, sel_agu, sel_sd;
   logic [31:0]     x_agu_imm;
   logic            x_cf, x_cf_lane, x_cf_br, x_cf_jal, x_cf_jalr, x_ptaken, x_smis, x_call, x_ret;
@@ -255,6 +261,7 @@ module ss2w_core
   // behind W: what is written to the register file, and the late result of the pair
   logic            qA_we, qB_we;
   logic [4:0]      qA_rd, qB_rd;
+  logic            qA_late, qB_late;        // the value is in late_q
   logic [31:0]     qA_res, qB_res, late_q;
   logic            w_uns, w_two, w_mul_hi;
   logic [1:0]      w_mw, w_off;
@@ -283,6 +290,8 @@ module ss2w_core
   wire [4:0] rs1A = q0.instr[19:15], rs2A = q0.instr[24:20], rdA = q0.instr[11:7];
   wire [4:0] rs1B = q1.instr[19:15], rs2B = q1.instr[24:20], rdB = q1.instr[11:7];
 
+  wire [31:0]  qA_val = qA_late ? late_q : qA_res;
+  wire [31:0]  qB_val = qB_late ? late_q : qB_res;
   logic [4:0]  rf_ra [0:3];
   logic [31:0] rf_rd [0:3];
   logic        rf_wea;
@@ -296,23 +305,23 @@ module ss2w_core
   assign rf_ra[0] = (dbg_mode && dbg_ar_valid && !dbg_ar_csr) ? dbg_ar_regno[4:0] : rs1A;
   assign rf_wea   = ce && (dbg_gpr_we | qA_we);
   assign rf_waa   = dbg_gpr_we ? dbg_ar_regno[4:0] : qA_rd;
-  assign rf_wda   = dbg_gpr_we ? dbg_ar_wdata : qA_res;
+  assign rf_wda   = dbg_gpr_we ? dbg_ar_wdata : qA_val;
 `else
   assign rf_ra[0] = rs1A;
   assign rf_wea   = ce && qA_we;
   assign rf_waa   = qA_rd;
-  assign rf_wda   = qA_res;
+  assign rf_wda   = qA_val;
 `endif
   assign rf_ra[1] = rs2A;
   assign rf_ra[2] = rs1B;
   assign rf_ra[3] = rs2B;
   ss2w_regfile u_rf (.clk, .ra(rf_ra), .rd(rf_rd), .wea(rf_wea), .web(ce && qB_we), .waa(rf_waa), .wab(qB_rd),
-                     .wda(rf_wda), .wdb(qB_res));
+                     .wda(rf_wda), .wdb(qB_val));
 
   // Where does each of the four register operands come from? The newest writer counts.
   //   pair in X    : from wA_alu / wB_alu in the next cycle, or wait if the result is late
   //   pair in W    : its ALU result now, or late_q in the next cycle
-  //   pair behind W: qA_res / qB_res now, while it is written
+  //   pair behind W: qA_val / qB_val now, while it is written
   //   otherwise    : the register file
   wire [3:0] d_use = {dB.use2, dB.use1, dA.use2, dA.use1};
   wire [31:0] wA_early = (wA_rsel == 2'd3) ? w_spec_val : wA_alu;
@@ -329,7 +338,7 @@ module ss2w_core
     mqa = qA_we && (qA_rd == rf_ra[k]);
     d_haz[k] = d_use[k] && (mxb ? xB_late : (mxa && xA_late));
     d_xs[k]  = !d_use[k] ? 2'd0 : mxb ? 2'd2 : mxa ? 2'd1 : mwb ? {2{wB_late}} : {2{mwa && wA_late}};
-    d_val[k] = mwb ? wB_alu : mwa ? wA_early : mqb ? qB_res : mqa ? qA_res : rf_rd[k];
+    d_val[k] = mwb ? wB_alu : mwa ? wA_early : mqb ? qB_val : mqa ? qA_val : rf_rd[k];
   end
 
   // pc-relative values
@@ -372,8 +381,8 @@ module ss2w_core
   wire [31:0] xa_B = mux4(selB_a, opB_a, wA_alu, wB_alu, late_q);
   wire [31:0] xb_B = mux4(selB_b, opB_b, wA_alu, wB_alu, late_q);
   logic [31:0] yA, yB;
-  ss2w_alu u_alu_a (.op(xA_aop), .alt(xA_alt), .a(xA_passb ? 32'd0 : xa_A), .b(xb_A), .y(yA));
-  ss2w_alu u_alu_b (.op(xB_aop), .alt(xB_alt), .a(xB_passb ? 32'd0 : xa_B), .b(xb_B), .y(yB));
+  ss2w_alu u_alu_a (.op(xA_aop), .alt(xA_alt), .a(xa_A), .b(xb_A), .y(yA));
+  ss2w_alu u_alu_b (.op(xB_aop), .alt(xB_alt), .a(xa_B), .b(xb_B), .y(yB));
 
   // address of a load, a store or an atomic
   wire [31:0] agu_base = mux4(sel_agu, u_agu, wA_alu, wB_alu, late_q);
@@ -414,12 +423,14 @@ module ss2w_core
   wire       x_lr   = x_amo && (x_f5 == 5'b00010);
   wire       x_sc   = x_amo && (x_f5 == 5'b00011);
   wire       x_rmw  = x_amo && !x_lr && !x_sc;
-  wire       amo_mis = x_amo && (off != 2'b00);
+  // Every atomic stays at least two cycles. The first one finds out about a misaligned
+  // address and compares the reservation; later cycles use the registers.
+  logic        amo_mis_q;
+  wire         amo_mis = x_amo && amo_mis_q;
   logic [1:0]  amo_ph;
   logic [31:0] amo_old;
   logic        resv_valid;
   logic [31:2] resv_addr;
-  // SC compares the reservation in its first cycle and stores in the second
   logic        sc_ok;
   logic [31:0] amo_res;
   always_comb unique case (x_f5)
@@ -434,9 +445,9 @@ module ss2w_core
     5'b11100: amo_res = (amo_old > xb_A) ? amo_old : xb_A;                     // MAXU
     default:  amo_res = xb_A;
   endcase
-  wire amo_wait = x_amo && !amo_mis && (((x_lr || x_sc) && amo_ph == 2'd0) || (x_rmw && amo_ph != 2'd2));
-  wire amo_re   = xA_valid && x_amo && !amo_mis && !x_sc && (amo_ph == 2'd0);
-  wire amo_we   = xA_valid && x_amo && !amo_mis && ((x_sc && sc_ok && amo_ph == 2'd1) || (x_rmw && amo_ph == 2'd2));
+  wire amo_wait = x_amo && ((amo_ph == 2'd0) || (x_rmw && !amo_mis_q && amo_ph == 2'd1));
+  wire amo_re   = xA_valid && x_amo && !x_sc && (amo_ph == 2'd0) && (off == 2'b00);
+  wire amo_we   = xA_valid && x_amo && !amo_mis_q && ((x_sc && sc_ok && amo_ph == 2'd1) || (x_rmw && amo_ph == 2'd2));
 
   // divide
   logic        div_busy, div_done, div_run;
@@ -446,9 +457,9 @@ module ss2w_core
                   .a(xa_A), .b(xb_A), .busy(div_busy), .done(div_done), .result(div_result));
   always_ff @(posedge clk) if (rst) div_run <= 1'b0; else if (ce) div_run <= (div_run || div_start) && !div_done;
 
-  // a load or store that crosses a word boundary takes a second cycle here
-  wire xing = x_mem && !x_beat2 && ((x_mw == 2'd2 && off != 2'b00) || (x_mw == 2'd1 && off == 2'b11));
-  assign x_wait = xA_valid && (xing || (x_div && !div_done) || amo_wait);
+  // a load or store that crosses a word boundary: second word in the next cycle, see b2_q
+  wire xing = x_mem && ((x_mw == 2'd2 && off != 2'b00) || (x_mw == 2'd1 && off == 2'b11));
+  assign x_wait = xA_valid && ((x_div && !div_done) || amo_wait);
 
   // ---- traps ------------------------------------------------------------------
 `ifdef RISCV_DEBUG
@@ -553,11 +564,24 @@ module ss2w_core
   wire [31:0] st_raw = (x_mw == 2'd0) ? {24'b0, sd[7:0]} : (x_mw == 2'd1) ? {16'b0, sd[15:0]} : sd;
   wire [63:0] st_win = {32'b0, st_raw} << {off, 3'b000};
   wire [7:0]  be_win = ((x_mw == 2'd0) ? 8'h01 : (x_mw == 2'd1) ? 8'h03 : 8'h0F) << off;
-  assign dmem_addr  = {agu[31:2], 2'b00};
-  assign dmem_re    = ce && ((x_mem && x_load && !(x_mem_lane && kill_b)) || amo_re);
-  assign dmem_we    = ce && ((x_mem && x_store) || amo_we);
-  assign dmem_be    = x_amo ? 4'b1111 : x_beat2 ? be_win[7:4] : be_win[3:0];
-  assign dmem_wdata = x_amo ? (x_sc ? xb_A : amo_res) : x_beat2 ? st_win[63:32] : st_win[31:0];
+  logic        b2_store;
+  logic [31:2] b2_word;
+  logic [3:0]  b2_be;
+  logic [31:0] b2_wdata;
+  always_ff @(posedge clk) begin
+    if (rst) b2_q <= 1'b0;
+    else if (ce_ext) b2_q <= !b2_q && xing && !(x_mem_lane && kill_b);
+    if (ce) begin
+      b2_load <= x_load;  b2_store <= x_store;  b2_word <= agu[31:2];
+      b2_be   <= be_win[7:4];  b2_wdata <= st_win[63:32];
+    end
+  end
+  wire [31:2] b2_next = b2_word + 30'd1;
+  assign dmem_addr  = {b2_q ? b2_next : agu[31:2], 2'b00};
+  assign dmem_re    = ce_ext && (b2_q ? b2_load  : ((x_mem && x_load && !(x_mem_lane && kill_b)) || amo_re));
+  assign dmem_we    = ce_ext && (b2_q ? b2_store : ((x_mem && x_store) || amo_we));
+  assign dmem_be    = b2_q ? b2_be : x_amo ? 4'b1111 : be_win[3:0];
+  assign dmem_wdata = b2_q ? b2_wdata : x_amo ? (x_sc ? xb_A : amo_res) : st_win[31:0];
 
   always_ff @(posedge clk) begin
     if (rst) begin
@@ -568,7 +592,10 @@ module ss2w_core
       else if ((retA && x_sc) || (x_mem && x_store && commitA)) resv_valid <= 1'b0;
     end
     if (ce && x_rmw && amo_ph == 2'd1) amo_old <= dmem_rdata;
-    if (ce && amo_ph == 2'd0) sc_ok <= resv_valid && (resv_addr == agu[31:2]);
+    if (ce && amo_ph == 2'd0) begin
+      sc_ok     <= resv_valid && (resv_addr == agu[31:2]);
+      amo_mis_q <= (off != 2'b00);
+    end
   end
 
   // ==========================================================================
@@ -597,7 +624,6 @@ module ss2w_core
     if (rst) begin
       xA_valid <= 1'b0; xB_valid <= 1'b0; xA_we <= 1'b0; xB_we <= 1'b0;
       x_mem <= 1'b0; x_cf <= 1'b0; x_mul <= 1'b0; x_ser <= 1'b0; x_div <= 1'b0; x_amo <= 1'b0;
-      x_beat2 <= 1'b0;
     end else if (!ce) begin
     end else if (x_wait) begin
       // the pair stays: keep the operands, the pair before it leaves W
@@ -605,7 +631,6 @@ module ss2w_core
       selA_a <= 2'd0; selA_b <= 2'd0; selB_a <= 2'd0; selB_b <= 2'd0;
       u_agu <= agu_base; u_sd <= sd; u_ca <= ca; u_cb <= cb; u_ma <= ma; u_mb <= mb;
       sel_agu <= 2'd0; sel_sd <= 2'd0; sel_ca <= 2'd0; sel_cb <= 2'd0; sel_ma <= 2'd0; sel_mb <= 2'd0;
-      if (xing) begin x_beat2 <= 1'b1; x_agu_imm <= x_agu_imm + 32'd4; end
     end else begin
       xA_valid <= vA;                       xB_valid <= vB;
       xA_pc    <= q0.pc;                    xB_pc    <= q1.pc;
@@ -618,12 +643,12 @@ module ss2w_core
       xA_aop   <= is_arith(q0.instr) ? q0.instr[14:12] : 3'b000;
       xB_aop   <= is_arith(q1.instr) ? q1.instr[14:12] : 3'b000;
       xA_alt   <= dA.alt;                   xB_alt   <= dB.alt;
-      xA_passb <= dA.passb;                 xB_passb <= dB.passb;
-      opA_a    <= dA.auipc ? {q0.pc, 1'b0} : d_val[0];
-      opB_a    <= dB.auipc ? {q1.pc, 1'b0} : d_val[2];
+      // operand a of the ALU: 0 for LUI, JAL and JALR (JALR has its base in u_ca), pc for AUIPC
+      opA_a    <= dA.passb ? 32'd0 : dA.auipc ? {q0.pc, 1'b0} : d_val[0];
+      opB_a    <= dB.passb ? 32'd0 : dB.auipc ? {q1.pc, 1'b0} : d_val[2];
       opA_b    <= dA.use2 ? d_val[1] : bvalA;
       opB_b    <= dB.use2 ? d_val[3] : bvalB;
-      selA_a   <= d_selA_a;  selA_b <= d_selA_b;  selB_a <= d_selB_a;  selB_b <= d_selB_b;
+      selA_a   <= dA.passb ? 2'd0 : d_selA_a;  selA_b <= d_selA_b;  selB_a <= dB.passb ? 2'd0 : d_selB_a;  selB_b <= d_selB_b;
       // address unit
       x_mem      <= vI && (memA || (pairok && memB));
       x_mem_lane <= d_mem_b;
@@ -632,7 +657,6 @@ module ss2w_core
       x_mw       <= instrM[13:12];
       x_uns      <= instrM[14];
       x_agu_imm  <= dA.amo ? 32'd0 : storeM ? imm_s(instrM) : imm_i(instrM);
-      x_beat2    <= 1'b0;
       sel_agu    <= d_mem_b ? d_selB_a : d_selA_a;
       u_agu      <= d_mem_b ? d_val[2] : d_val[0];
       u_sd       <= d_mem_b ? d_val[3] : d_val[1];
@@ -684,19 +708,17 @@ module ss2w_core
   wire signed [16:0] mul_al = {1'b0, ma[15:0]};
   wire signed [16:0] mul_bl = {1'b0, mb[15:0]};
   (* use_dsp = "yes" *) logic signed [33:0] mul_ll, mul_lh, mul_hl, mul_hh;
-  logic        ld_cap;
-  logic [31:0] ld_w0;
+  logic [31:0] ld_w0;                       // first word of a crossing load, rotated
   always_ff @(posedge clk) if (rst || ce) begin
     mul_ll <= mul_al * mul_bl; mul_lh <= mul_al * mul_bh;
     mul_hl <= mul_ah * mul_bl; mul_hh <= mul_ah * mul_bh;
     if (rst) begin
-      wA_valid <= 1'b0; wB_valid <= 1'b0; wA_we <= 1'b0; wB_we <= 1'b0; ld_cap <= 1'b0;
+      wA_valid <= 1'b0; wB_valid <= 1'b0; wA_we <= 1'b0; wB_we <= 1'b0;
     end else begin
       wA_valid <= commitA && !x_int && !to_debug;
       wB_valid <= commitB;
       wA_we    <= xA_we && retA;
       wB_we    <= xB_we && commitB;
-      ld_cap   <= xing && x_load;
     end
     wA_trap  <= x_trapc;
     wA_rd    <= xA_rd;       wB_rd    <= xB_rd;
@@ -709,9 +731,8 @@ module ss2w_core
     wB_rsel  <= (x_mem && x_load && x_mem_lane) ? 2'd1 : (x_mul && x_mul_lane) ? 2'd2 : 2'd0;
     w_spec_val <= x_div ? div_result : x_csr ? csr_rdata :
                   x_sc ? {31'b0, !sc_ok} : x_lr ? dmem_rdata : amo_old;
-    w_mw     <= x_mw;  w_uns <= x_uns;  w_off <= off;  w_two <= x_beat2;
+    w_mw     <= x_mw;  w_uns <= x_uns;  w_off <= off;  w_two <= xing;
     w_mul_hi <= (x_mul_f3 != 2'b00);
-    if (ld_cap) ld_w0 <= dmem_rdata;
   end
 
   // ==========================================================================
@@ -720,10 +741,21 @@ module ss2w_core
   wire signed [34:0] mul_mid = mul_lh + mul_hl;
   wire        [63:0] mul_p   = {mul_hh[31:0], mul_ll[31:0]} + {{13{mul_mid[34]}}, mul_mid, 16'b0};
   wire        [31:0] mul_res = w_mul_hi ? mul_p[63:32] : mul_p[31:0];
-  wire [63:0] ld_comb = w_two ? {dmem_rdata, ld_w0} : {32'b0, dmem_rdata};
-  wire [63:0] ld_sh   = ld_comb >> {w_off, 3'b000};
-  wire [31:0] w_load  = (w_mw == 2'd0) ? {{24{!w_uns && ld_sh[7]}},  ld_sh[7:0]} :
-                        (w_mw == 2'd1) ? {{16{!w_uns && ld_sh[15]}}, ld_sh[15:0]} : ld_sh[31:0];
+  // The word is rotated so that the addressed byte comes first. Of a crossing load the bytes
+  // before the boundary come from the first word.
+  logic [31:0] ld_rot, ld_v;
+  always_comb begin
+    unique case (w_off)
+      2'd0:    ld_rot = dmem_rdata;
+      2'd1:    ld_rot = {dmem_rdata[7:0],  dmem_rdata[31:8]};
+      2'd2:    ld_rot = {dmem_rdata[15:0], dmem_rdata[31:16]};
+      default: ld_rot = {dmem_rdata[23:0], dmem_rdata[31:24]};
+    endcase
+    for (int i = 0; i < 4; i++) ld_v[8*i +: 8] = (w_two && (i + int'(w_off) < 4)) ? ld_w0[8*i +: 8] : ld_rot[8*i +: 8];
+  end
+  always_ff @(posedge clk) if (ce_ext && b2_q) ld_w0 <= ld_rot;
+  wire        ld_sgn = !w_uns && ((w_mw == 2'd0) ? ld_v[7] : ld_v[15]);
+  wire [31:0] w_load = {(w_mw == 2'd2) ? ld_v[31:16] : {16{ld_sgn}}, (w_mw == 2'd0) ? {8{ld_sgn}} : ld_v[15:8], ld_v[7:0]};
   always_comb begin
     unique case (wA_rsel)
       2'd1:    wA_res = w_load;
@@ -744,7 +776,8 @@ module ss2w_core
     if (rst) begin qA_we <= 1'b0; qB_we <= 1'b0; end
     else if (ce) begin qA_we <= wA_we; qB_we <= wB_we; end
     if (ce) begin
-      qA_rd <= wA_rd; qB_rd <= wB_rd; qA_res <= wA_res; qB_res <= wB_res;
+      qA_rd <= wA_rd; qB_rd <= wB_rd; qA_res <= wA_early; qB_res <= wB_alu;
+      qA_late <= wA_late; qB_late <= wB_late;
       late_q <= ((wA_rsel == 2'd2) || (wB_rsel == 2'd2)) ? mul_res : w_load;
     end
   end
@@ -820,7 +853,7 @@ module ss2w_core
   assign fdB = dec(xB_instr);
   wire [31:1] xA_seq = xA_pc + (xA_comp ? 31'd1 : 31'd2);
   wire [31:1] xB_seq = xB_pc + (xB_comp ? 31'd1 : 31'd2);
-  wire [3:0]  f_mask = x_amo ? 4'b1111 : be_win[3:0];
+  wire [3:0]  f_mask = x_amo ? 4'b1111 : be_win[3:0];      // first word
   always_ff @(posedge clk) begin
     if (rst) begin rvfi_order_r <= 64'd0; f_intr <= 1'b0; end
     else if (ce) begin
@@ -830,11 +863,12 @@ module ss2w_core
     if (ce) begin
     fA_rs1 <= fdA.use1 ? xA_instr[19:15] : 5'd0;  fA_rs2 <= fdA.use2 ? xA_instr[24:20] : 5'd0;
     fB_rs1 <= fdB.use1 ? xB_instr[19:15] : 5'd0;  fB_rs2 <= fdB.use2 ? xB_instr[24:20] : 5'd0;
-    fA_v1 <= xa_A; fA_v2 <= xb_A; fB_v1 <= xa_B; fB_v2 <= xb_B;
+    fA_v1 <= (x_cf_jalr && !x_cf_lane) ? ca : xa_A; fA_v2 <= xb_A;
+    fB_v1 <= (x_cf_jalr &&  x_cf_lane) ? ca : xa_B; fB_v2 <= xb_B;
     fA_pcw <= x_trapc ? mtvec_w[31:1] : (x_ser && x_mret) ? mepc_w[31:1] : (x_cf && !x_cf_lane) ? cf_next : xA_seq;
     fB_pcw <= (x_cf && x_cf_lane) ? cf_next : xB_seq;
     f_maddr  <= dmem_addr;  f_mwdata <= dmem_wdata;  f_mlane <= x_mem && x_mem_lane;
-    f_rmask  <= ((x_mem && x_load) || (x_amo && !x_sc && !amo_mis)) ? f_mask : 4'd0;
+    f_rmask  <= ((x_mem && x_load) || (x_amo && !x_sc && !amo_mis_q)) ? f_mask : 4'd0;
     f_wmask  <= dmem_we ? dmem_be : 4'd0;
     end
   end

@@ -31,6 +31,7 @@ module tb_ss2w_debug;
   logic rst;
 
   // ---- core <-> memory wiring ----
+  logic            imem_en;
   logic [XLEN-1:0] imem_addr_e, imem_addr_o, imem_rdata_e, imem_rdata_o;
   logic [XLEN-1:0] dmem_addr, dmem_wdata, dmem_rdata;
   logic            dmem_re, dmem_we; logic [3:0] dmem_be;
@@ -49,7 +50,7 @@ module tb_ss2w_debug;
   ss2w_core dut (
     .clk(clk), .rst(rst),
     .imem_addr_e(imem_addr_e), .imem_addr_o(imem_addr_o), .imem_rdata_e(imem_rdata_e), .imem_rdata_o(imem_rdata_o),
-    .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
+    .mem_stall(1'b0), .imem_en(imem_en), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .retA_valid(rAv), .retA_pc(rApc), .retA_instr(rAin),
@@ -75,8 +76,8 @@ module tb_ss2w_debug;
   wire in_dram = (dmem_addr >= DBASE) && (dmem_addr < DBASE + DW*4);
   wire [$clog2(DW)-1:0] didx = dmem_addr[$clog2(DW)+1:2] - DBASE[$clog2(DW)+1:2];
   always_ff @(posedge clk) begin
-    imem_rdata_e <= imem[imem_addr_e[$clog2(IW)+1:2]];
-    imem_rdata_o <= imem[imem_addr_o[$clog2(IW)+1:2]];
+    if (imem_en) imem_rdata_e <= imem[imem_addr_e[$clog2(IW)+1:2]];
+    if (imem_en) imem_rdata_o <= imem[imem_addr_o[$clog2(IW)+1:2]];
     dmem_rdata   <= in_dram ? dram[didx] : 32'h0;
   end
 

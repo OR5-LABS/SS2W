@@ -22,14 +22,14 @@ module arty_soc #(
   localparam int IAW = $clog2(IMEM_WORDS), DAW = $clog2(DRAM_WORDS);
 
   wire [31:0] imem_addr_e, imem_addr_o, dmem_addr, dmem_wdata;
-  wire        dmem_re, dmem_we;
+  wire        imem_en, dmem_re, dmem_we;
   wire [3:0]  dmem_be;
   logic [31:0] ie, io, dmem_rdata;
 
   ss2w_core u_core (
     .clk, .rst, .imem_addr_e, .imem_addr_o, .imem_rdata_e(ie), .imem_rdata_o(io),
     .dmem_addr, .dmem_re, .dmem_we, .dmem_be, .dmem_wdata, .dmem_rdata,
-    .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
+    .mem_stall(1'b0), .imem_en, .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .retA_valid(), .retA_pc(), .retA_instr(), .retA_rd_we(), .retA_rd(), .retA_val(),
     .retB_valid(), .retB_pc(), .retB_instr(), .retB_rd_we(), .retB_rd(), .retB_val());
 
@@ -43,8 +43,8 @@ module arty_soc #(
   initial begin $readmemh(MEMFILE_EVEN, imem_e); $readmemh(MEMFILE_ODD, imem_o); end
   logic [31:0] de, dodd, dram_q, per_q;
   logic [2:0]  sel_q;                 // what the data port read: 0 even, 1 odd, 2 DRAM, 3 device
-  always_ff @(posedge clk) ie   <= imem_e[imem_addr_e[IAW+1:3]];
-  always_ff @(posedge clk) io   <= imem_o[imem_addr_o[IAW+1:3]];
+  always_ff @(posedge clk) if (imem_en) ie   <= imem_e[imem_addr_e[IAW+1:3]];
+  always_ff @(posedge clk) if (imem_en) io   <= imem_o[imem_addr_o[IAW+1:3]];
   always_ff @(posedge clk) de   <= imem_e[dmem_addr[IAW+1:3]];
   always_ff @(posedge clk) dodd <= imem_o[dmem_addr[IAW+1:3]];
   (* ram_style = "block" *) logic [31:0] dram [0:DRAM_WORDS-1];

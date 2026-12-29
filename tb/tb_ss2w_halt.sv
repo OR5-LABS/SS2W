@@ -4,10 +4,10 @@
 module tb_ss2w_halt;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst = 1'b1;
-  wire  [31:0] iae, iao, da, dw; wire dre, dwe; wire [3:0] dbe;
+  wire  [31:0] iae, iao, da, dw; wire ien, dre, dwe; wire [3:0] dbe;
   logic [31:0] ire, iro, dr; logic [31:0] imem [0:8191], dram [0:8191];
   logic hreq = 0, rreq = 0; wire halted;
-  always @(posedge clk) begin ire <= imem[iae[14:2]]; iro <= imem[iao[14:2]]; dr <= da[31] ? dram[da[14:2]] : imem[da[14:2]]; end
+  always @(posedge clk) begin if (ien) begin ire <= imem[iae[14:2]]; iro <= imem[iao[14:2]]; end dr <= da[31] ? dram[da[14:2]] : imem[da[14:2]]; end
   integer i, halts = 0, seed = 1; string f;
   always @(posedge clk) if (!rst && dwe) begin
     if (da[31]) begin for (i = 0; i < 4; i = i + 1) if (dbe[i]) dram[da[14:2]][8*i +: 8] <= dw[8*i +: 8]; end
@@ -16,7 +16,7 @@ module tb_ss2w_halt;
       $finish;
     end
   end
-  ss2w_core dut (.clk, .rst, .imem_addr_e(iae), .imem_addr_o(iao), .imem_rdata_e(ire), .imem_rdata_o(iro), .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0), .dmem_addr(da), .dmem_re(dre),
+  ss2w_core dut (.clk, .rst, .imem_addr_e(iae), .imem_addr_o(iao), .imem_rdata_e(ire), .imem_rdata_o(iro), .mem_stall(1'b0), .imem_en(ien), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0), .dmem_addr(da), .dmem_re(dre),
     .dmem_we(dwe), .dmem_be(dbe), .dmem_wdata(dw), .dmem_rdata(dr),
     .retA_valid(), .retA_pc(), .retA_instr(), .retA_rd_we(), .retA_rd(), .retA_val(),
     .retB_valid(), .retB_pc(), .retB_instr(), .retB_rd_we(), .retB_rd(), .retB_val(),

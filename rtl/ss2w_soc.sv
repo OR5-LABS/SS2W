@@ -24,12 +24,12 @@ module ss2w_soc
   logic [XLEN-1:0] dram [0:DRAM_WORDS-1];
 
   logic [XLEN-1:0] iaddr_e, iaddr_o, irdata_e, irdata_o, daddr, dwdata, drdata;
-  logic dre, dwe; logic [3:0] dbe;
+  logic ien, dre, dwe; logic [3:0] dbe;
 
   ss2w_core u_core (.clk(clk), .rst(rst),
     .imem_addr_e(iaddr_e), .imem_addr_o(iaddr_o), .imem_rdata_e(irdata_e), .imem_rdata_o(irdata_o),
     .dmem_addr(daddr), .dmem_re(dre), .dmem_we(dwe), .dmem_be(dbe), .dmem_wdata(dwdata), .dmem_rdata(drdata),
-    .mem_stall(1'b0), .imem_en(), .irq_timer(irq_lines[0]), .irq_soft(irq_lines[1]), .irq_ext(irq_lines[2]),
+    .mem_stall(1'b0), .imem_en(ien), .irq_timer(irq_lines[0]), .irq_soft(irq_lines[1]), .irq_ext(irq_lines[2]),
     .retA_valid(retA_valid), .retA_pc(retA_pc), .retA_instr(retA_instr),
     .retA_rd_we(retA_rd_we), .retA_rd(retA_rd), .retA_val(retA_val),
     .retB_valid(retB_valid), .retB_pc(retB_pc), .retB_instr(retB_instr),
@@ -43,8 +43,7 @@ module ss2w_soc
   logic [2:0] irq_lines;
   logic twe; logic [XLEN-1:0] tr; assign tohost = tr; assign tohost_we = twe;
   always_ff @(posedge clk) begin
-    irdata_e <= imem[iaddr_e[IAW+1:2]];
-    irdata_o <= imem[iaddr_o[IAW+1:2]];
+    if (ien) begin irdata_e <= imem[iaddr_e[IAW+1:2]]; irdata_o <= imem[iaddr_o[IAW+1:2]]; end
     drdata   <= in_dram ? dram[dramidx] : in_imem ? imem[didx] : 32'h0;
     twe <= 1'b0;
     if (rst) irq_lines <= 3'd0;
