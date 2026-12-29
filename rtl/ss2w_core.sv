@@ -200,7 +200,7 @@ module ss2w_core
   qent_t       q0, q1;
   logic [1:0]  pop;
   logic [31:1] f_pc;
-  logic        t_en, t_call, t_cond, t_taken;
+  logic        t_en, t_comp, t_call, t_cond, t_taken;
   logic [31:1] t_pc, t_tgt;
   logic [1:0]  t_type, t_ctr;
   logic [BHTW-1:0] t_bidx;
@@ -210,7 +210,7 @@ module ss2w_core
   ss2w_fetch #(.RESET_PC(RESET_PC), .RVC_PAIR(RVC_PAIR), .BTB_BITS(BTB_BITS), .BTB_TAG(BTB_TAG)) u_fetch (
     .clk, .rst, .ce, .imem_addr_e, .imem_addr_o, .imem_rdata_e, .imem_rdata_o,
     .rdr(rdr_q), .rdr_tgt(rdr_tgt_q), .q0_valid(q0v), .q1_valid(q1v), .q0, .q1, .pop, .f_pc,
-    .t_en, .t_pc, .t_type, .t_call, .t_cond, .t_taken, .t_tgt, .t_bidx, .t_ctr,
+    .t_en, .t_pc, .t_comp, .t_type, .t_call, .t_cond, .t_taken, .t_tgt, .t_bidx, .t_ctr,
     .x_push, .x_pop, .x_link);
 
   // ==========================================================================
@@ -524,6 +524,7 @@ module ss2w_core
   always_ff @(posedge clk) if (rst) t_en <= 1'b0; else if (ce) begin
     t_en    <= x_cf_done && (!x_phantom || x_ptaken);
     t_pc    <= x_cf_lane ? xB_pc : xA_pc;
+    t_comp  <= x_cf_lane ? xB_comp : xA_comp;
     t_type  <= x_cf_br ? BT_BRANCH : (x_cf_jalr && x_ret) ? BT_RET : (x_cf_jal || x_cf_jalr) ? BT_JUMP : BT_NONE;
     t_call  <= x_call;
     t_cond  <= x_cf_br;
