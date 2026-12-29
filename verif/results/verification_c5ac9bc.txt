@@ -155,7 +155,7 @@ Found by the random comparison (first difference):
   pair_raw       pairing: B may read the register that A writes
                    seed 1, instruction 235: store
   pair_brst      pairing: a store may follow a branch in the same pair
-                   seed 1, instruction 89: the
+                   seed 1, instruction 89: the core stored something that Spike does not store
   pair_mem       pairing: two memory accesses in one pair
                    seed 1, instruction 102: store missing
   pair_mul       pairing: multiply in B beside a load or multiply in A
@@ -173,13 +173,13 @@ Found by the random comparison (first difference):
   xstore_be      store over two words: second word gets the data of the first
                    seed 1, instruction 235: store
   stall_we       wait states: write while the memory is busy
-                   seed 1, instruction 80: memory protocol
+                   seed 1, instruction 80: memory protocol: access while the memory is busy, or an address on the wrong port
   stall_ret      wait states: minstret counts during a wait
                    seed 1, instruction 1: minstret after the last instruction
   stall_q        wait states: the level behind W and late_q move during a wait
                    seed 1, instruction 84: store
   irq_cause      interrupt cause is always the timer
-                   seed 1, instruction 308: interrupt
+                   seed 1, instruction 308: interrupt: cause
   irq_late       interrupt request seen one cycle late
                    seed 1, instruction 308: interrupt pending and enabled by the CSR write or MRET just executed, but the next instruction runs first
   irq_amo        an atomic in the queue starts although an interrupt is taken in its place
@@ -213,7 +213,7 @@ Found by the random comparison (first difference):
   f_bad1         fetch: a prediction that cuts the second 32-bit instruction is used
                    seed 34, instruction 1096: encoding
   f_nopred       fetch: the repeated fetch predicts again
-                   seed 1, instruction 1834: the
+                   seed 1, instruction 1834: the core stopped
   f_pc1          fetch: second of a pair behind a predicted jump gets the sequential pc
                    seed 1, instruction 1825: PC
   f_pe1          fetch: next pc after a 16-bit instruction at a predicted target
@@ -221,9 +221,9 @@ Found by the random comparison (first difference):
   f_tw0          fetch: an entry of the lower half counts when the block starts in the upper half
                    seed 1, instruction 707: encoding
   f_zcb          a Zcb code as second instruction after a 32-bit one executes
-                   seed 1, instruction 845: Spike traps, the
+                   seed 1, instruction 845: Spike traps, the core does not
   f_i1           fetch: halves of a 32-bit second instruction swapped
-                   seed 1, instruction 1: the
+                   seed 1, instruction 1: the core traps, Spike does not
   f_len          fetch: length of a pair of a 16-bit and a 32-bit instruction
                    seed 1, instruction 88: PC
 
