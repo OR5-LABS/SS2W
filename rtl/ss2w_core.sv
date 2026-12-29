@@ -130,7 +130,7 @@ module ss2w_core
   // that turns out to be illegal traps, and nothing it selected is used.
   function automatic dec_t dec(input logic [31:0] i);
     logic [6:0] op; logic [2:0] f3; logic [6:0] f7; logic [4:0] f5;
-    logic o_lui, o_auipc, o_jal, o_jalr, o_br, o_ld, o_st, o_imm, o_op, o_sys, o_fence, o_amo, f7z, f7s, known, sys_ok, amo_ok;
+    logic o_lui, o_auipc, o_jal, o_jalr, o_br, o_ld, o_st, o_imm, o_op, o_sys, o_fence, o_amo, f7z, f7s, known, sys_ok, amo_ok, sys0;
     op = i[6:0]; f3 = i[14:12]; f7 = i[31:25]; f5 = i[31:27];
     o_lui = (op == OP_LUI);      o_auipc = (op == OP_AUIPC); o_jal = (op == OP_JAL);     o_jalr = (op == OP_JALR);
     o_br  = (op == OP_BRANCH);   o_ld = (op == OP_LOAD);     o_st = (op == OP_STORE);    o_imm = (op == OP_OPIMM);
@@ -150,11 +150,12 @@ module ss2w_core
     dec.ser   = !known;
     // system and atomic instructions
     dec.csr    = o_sys && (f3 != 3'b000);
-    dec.ecall  = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h000);
-    dec.ebreak = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h001);
-    dec.mret   = o_sys && (f3 == 3'b000) && (i[31:20] == 12'h302);
+    sys0       = o_sys && (i[19:7] == 13'd0);          // rs1, funct3 and rd must be 0
+    dec.ecall  = sys0 && (i[31:20] == 12'h000);
+    dec.ebreak = sys0 && (i[31:20] == 12'h001);
+    dec.mret   = sys0 && (i[31:20] == 12'h302);
     // a CSR this core does not have, or a write to a read-only one, is illegal; WFI (105) completes at once
-    sys_ok = o_sys && ((f3 == 3'b000) ? (dec.ecall || dec.ebreak || dec.mret || i[31:20] == 12'h105)
+    sys_ok = o_sys && ((f3 == 3'b000) ? (dec.ecall || dec.ebreak || dec.mret || (sys0 && i[31:20] == 12'h105))
                      : ((f3 != 3'b100) && csr_exists(i[31:20]) && !((f3[1:0] == 2'b01 || i[19:15] != 5'd0) && i[31:30] == 2'b11)));
     amo_ok = o_amo && (f3 == 3'b010) &&
              ((f5 == 5'b00010 && i[24:20] == 5'd0) ||                      // LR.W

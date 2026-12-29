@@ -29,8 +29,12 @@ _start:
     RES  0x02335693                 # SRLI, funct7=1
     RES  0x3400c6f3                 # SYSTEM, funct3=4
     RES  0x0000a00f                 # MISC-MEM, funct3=2
+    RES  0x000006f3                 # ECALL with rd
+    RES  0x00180073                 # EBREAK with rs1
+    RES  0x30280073                 # MRET with rs1
+    RES  0x105006f3                 # WFI with rd
     li   a0, 2
-    li   t0, 16
+    li   t0, 24
     bne  s0, t0, 1f                 # every one must trap
     li   a0, 3
     li   t0, 0x1234
