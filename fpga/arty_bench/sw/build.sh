@@ -12,7 +12,7 @@ case $B in
 coremark)
   C=$A/sw/coremark; (cd $C && md5sum -c --quiet coremark.md5)
   F="-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 $T"
-  IT=${IT:-$((MHZ*50))}          # over 10 s of run time, as the CoreMark rules require
+  IT=${IT:-$((MHZ*70))}          # over 10 s of run time, as the CoreMark rules require
   $GCC -march=$ARCH -mabi=ilp32 $F -nostdlib -ffreestanding -Wl,--no-relax -I$C -I$C/port \
     -DITERATIONS=$IT -DPERFORMANCE_RUN=1 -DHAS_FLOAT=0 -DHAS_TIME_H=0 -DUSE_CLOCK=0 -DHAS_STDIO=0 -DHAS_PRINTF=0 \
     -DMAIN_HAS_NOARGC=1 -DMEM_METHOD=MEM_STACK -DCLOCKS_PER_SEC=$((MHZ*1000000)) \
