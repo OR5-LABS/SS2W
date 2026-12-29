@@ -49,7 +49,7 @@ module tb_ss2w_debug;
   ss2w_core dut (
     .clk(clk), .rst(rst),
     .imem_addr_e(imem_addr_e), .imem_addr_o(imem_addr_o), .imem_rdata_e(imem_rdata_e), .imem_rdata_o(imem_rdata_o),
-    .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
+    .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .retA_valid(rAv), .retA_pc(rApc), .retA_instr(rAin),

@@ -16,7 +16,7 @@ module tb_ss2w_halt;
       $finish;
     end
   end
-  ss2w_core dut (.clk, .rst, .imem_addr_e(iae), .imem_addr_o(iao), .imem_rdata_e(ire), .imem_rdata_o(iro), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0), .dmem_addr(da), .dmem_re(dre),
+  ss2w_core dut (.clk, .rst, .imem_addr_e(iae), .imem_addr_o(iao), .imem_rdata_e(ire), .imem_rdata_o(iro), .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0), .dmem_addr(da), .dmem_re(dre),
     .dmem_we(dwe), .dmem_be(dbe), .dmem_wdata(dw), .dmem_rdata(dr),
     .retA_valid(), .retA_pc(), .retA_instr(), .retA_rd_we(), .retA_rd(), .retA_val(),
     .retB_valid(), .retB_pc(), .retB_instr(), .retB_rd_we(), .retB_rd(), .retB_val(),

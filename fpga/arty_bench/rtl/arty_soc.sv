@@ -29,7 +29,7 @@ module arty_soc #(
   ss2w_core u_core (
     .clk, .rst, .imem_addr_e, .imem_addr_o, .imem_rdata_e(ie), .imem_rdata_o(io),
     .dmem_addr, .dmem_re, .dmem_we, .dmem_be, .dmem_wdata, .dmem_rdata,
-    .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
+    .mem_stall(1'b0), .imem_en(), .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .retA_valid(), .retA_pc(), .retA_instr(), .retA_rd_we(), .retA_rd(), .retA_val(),
     .retB_valid(), .retB_pc(), .retB_instr(), .retB_rd_we(), .retB_rd(), .retB_val());
 

@@ -29,7 +29,7 @@ module ss2w_soc
   ss2w_core u_core (.clk(clk), .rst(rst),
     .imem_addr_e(iaddr_e), .imem_addr_o(iaddr_o), .imem_rdata_e(irdata_e), .imem_rdata_o(irdata_o),
     .dmem_addr(daddr), .dmem_re(dre), .dmem_we(dwe), .dmem_be(dbe), .dmem_wdata(dwdata), .dmem_rdata(drdata),
-    .irq_timer(irq_lines[0]), .irq_soft(irq_lines[1]), .irq_ext(irq_lines[2]),
+    .mem_stall(1'b0), .imem_en(), .irq_timer(irq_lines[0]), .irq_soft(irq_lines[1]), .irq_ext(irq_lines[2]),
     .retA_valid(retA_valid), .retA_pc(retA_pc), .retA_instr(retA_instr),
     .retA_rd_we(retA_rd_we), .retA_rd(retA_rd), .retA_val(retA_val),
     .retB_valid(retB_valid), .retB_pc(retB_pc), .retB_instr(retB_instr),

@@ -24,6 +24,7 @@ module ss2w_fetch
 )(
   input  logic        clk,
   input  logic        rst,
+  input  logic        ce,                   // 0: the core stands still (memory wait)
   output logic [31:0] imem_addr_e,          // address of an even word (bit 2 = 0)
   output logic [31:0] imem_addr_o,          // address of an odd word  (bit 2 = 1)
   input  logic [31:0] imem_rdata_e,         // one clock later
@@ -164,7 +165,7 @@ module ss2w_fetch
   always_ff @(posedge clk) begin
     if (rst || rdr) begin
       wptr <= 2'd0; rptr <= 2'd0; cnt <= 3'd0;
-    end else begin
+    end else if (ce) begin
       if (push0) ent[wptr]  <= n_i0;
       if (push1) ent[wptr1] <= n_i1;
       wptr <= wptr + {1'b0, push0} + {1'b0, push1};
@@ -193,7 +194,7 @@ module ss2w_fetch
   end
   assign imem_addr_e = {ei, 3'b000};
   assign imem_addr_o = {oi, 3'b100};
-  always_ff @(posedge clk) pc_q <= rst ? RESET_PC[31:1] : pc_n;
+  always_ff @(posedge clk) if (rst) pc_q <= RESET_PC[31:1]; else if (ce) pc_q <= pc_n;
 
   // ---- predictor memories -------------------------------------------------------------
   logic [BHTW-1:0] ghist;
@@ -211,8 +212,8 @@ module ss2w_fetch
   wire [BTB_BITS-1:0] t_bix = t_pc[3 +: BTB_BITS];
   bent_t t_ent;
   assign t_ent = '{typ: t_type, call: t_call, hw: t_pc[1], tag: t_pc[3 + BTB_BITS +: BTB_TAG], tgt: t_tgt};
-  wire        btb_we = t_en && (t_taken || t_type == BT_NONE);
-  wire        bht_we = t_en && t_cond;
+  wire        btb_we = ce && t_en && (t_taken || t_type == BT_NONE);
+  wire        bht_we = ce && t_en && t_cond;
   wire [1:0]  ctr_n  = t_taken ? ((t_ctr == 2'b11) ? 2'b11 : t_ctr + 2'b01)
                                : ((t_ctr == 2'b00) ? 2'b00 : t_ctr - 2'b01);
   always_ff @(posedge clk) begin
@@ -220,12 +221,14 @@ module ss2w_fetch
     if (btb_we &&  t_odd) btb_o[t_bix] <= t_ent;
     if (bht_we && !t_odd) bht_e[t_bidx] <= ctr_n;
     if (bht_we &&  t_odd) bht_o[t_bidx] <= ctr_n;
-    bt_e <= btb_e[ei[BTB_BITS-1:0]];
-    bt_o <= btb_o[oi[BTB_BITS-1:0]];
-    bh_e <= bht_e[bix_e];
-    bh_o <= bht_o[bix_o];
-    bix_e_q <= bix_e;
-    bix_o_q <= bix_o;
+    if (ce) begin
+      bt_e <= btb_e[ei[BTB_BITS-1:0]];
+      bt_o <= btb_o[oi[BTB_BITS-1:0]];
+      bh_e <= bht_e[bix_e];
+      bh_o <= bht_o[bix_o];
+      bix_e_q <= bix_e;
+      bix_o_q <= bix_o;
+    end
     if (rst) ghist <= '0;
     else if (bht_we) ghist <= {ghist[BHTW-2:0], t_taken};
   end
@@ -240,11 +243,11 @@ module ss2w_fetch
   wire [31:1] f_link = f_first ? pc1 : pc2;
   wire [2:0] fbelow = fptr - 3'd2, xtop = xptr - 3'd1;
   always_ff @(posedge clk) begin
-    if (f_push) ras[fptr] <= f_link;
-    if (x_push) ras[xptr] <= x_link;
+    if (ce && f_push) ras[fptr] <= f_link;
+    if (ce && x_push) ras[xptr] <= x_link;
     if (rst) begin
       fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; ras_top <= '0;
-    end else begin
+    end else if (ce) begin
       if (x_push) begin xptr <= xptr + 3'd1; if (xcnt != 4'd8) xcnt <= xcnt + 4'd1; end
       else if (x_pop && xcnt != 4'd0) begin xptr <= xptr - 3'd1; xcnt <= xcnt - 4'd1; end
       if (rdr) begin

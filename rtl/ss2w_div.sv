@@ -22,6 +22,7 @@ module ss2w_div
 )(
   input  logic              clk,
   input  logic              rst,
+  input  logic              ce,
   input  logic              start,
   input  logic              is_signed,
   input  logic              is_rem,
@@ -70,7 +71,7 @@ module ss2w_div
       state    <= S_IDLE;
       done_q   <= 1'b0;
       result_q <= '0;
-    end else begin
+    end else if (ce) begin
       done_q <= 1'b0;
       unique case (state)
         S_IDLE: if (start) begin
