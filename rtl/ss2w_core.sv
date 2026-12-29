@@ -107,7 +107,7 @@ module ss2w_core
   // ==========================================================================
   typedef struct packed {
     logic alu;                  // OP, OP-IMM
-    logic passb;                // LUI, AUIPC, JAL, JALR: the result is operand b
+    logic passb;                // LUI, JAL, JALR: the result is operand b
     logic lui, auipc, jal, jalr, br, load, store, mul, div;
     logic ser;                  // goes alone: CSR, system, FENCE, atomics, illegal
     logic csr, ecall, ebreak, mret, fencei, amo, ill;
@@ -132,7 +132,7 @@ module ss2w_core
     dec = '0; ok = 1'b1;
     unique case (op)
       OP_LUI:   begin dec.lui = 1'b1;   dec.passb = 1'b1; dec.wr = 1'b1; end
-      OP_AUIPC: begin dec.auipc = 1'b1; dec.passb = 1'b1; dec.wr = 1'b1; end
+      OP_AUIPC: begin dec.auipc = 1'b1; dec.wr = 1'b1; end        // the ALU adds pc and immediate
       OP_JAL:   begin dec.jal = 1'b1;   dec.passb = 1'b1; dec.wr = 1'b1; end
       OP_JALR:  begin dec.jalr = 1'b1;  dec.passb = 1'b1; dec.wr = 1'b1; dec.use1 = 1'b1; ok = (f3 == 3'b000); end
       OP_BRANCH: begin dec.br = 1'b1; dec.use1 = 1'b1; dec.use2 = 1'b1; ok = (f3[2:1] != 2'b01); end
@@ -336,12 +336,13 @@ module ss2w_core
   function automatic logic [31:0] imm_u(input logic [31:0] i); imm_u = {i[31:12], 12'b0}; endfunction
   function automatic logic [31:0] imm_j(input logic [31:0] i); imm_j = {{11{i[31]}}, i[31], i[19:12], i[20], i[30:21], 1'b0}; endfunction
 
-  wire [31:0] pcimmA = {q0.pc, 1'b0} + (dA.auipc ? imm_u(q0.instr) : dA.jal ? imm_j(q0.instr) : imm_b(q0.instr));
-  wire [31:0] pcimmB = {q1.pc, 1'b0} + (dB.auipc ? imm_u(q1.instr) : dB.jal ? imm_j(q1.instr) : imm_b(q1.instr));
+  // target of a branch or JAL; opcode bit 3 tells them apart
+  wire [31:0] pcimmA = {q0.pc, 1'b0} + (q0.instr[3] ? imm_j(q0.instr) : imm_b(q0.instr));
+  wire [31:0] pcimmB = {q1.pc, 1'b0} + (q1.instr[3] ? imm_j(q1.instr) : imm_b(q1.instr));
   wire [31:0] seqA   = {q0.pc, 1'b0} + (q0.comp ? 32'd2 : 32'd4);
   wire [31:0] seqB   = {q1.pc, 1'b0} + (q1.comp ? 32'd2 : 32'd4);
-  wire [31:0] bvalA  = (dA.jal || dA.jalr) ? seqA : dA.auipc ? pcimmA : dA.lui ? imm_u(q0.instr) : imm_i(q0.instr);
-  wire [31:0] bvalB  = (dB.jal || dB.jalr) ? seqB : dB.auipc ? pcimmB : dB.lui ? imm_u(q1.instr) : imm_i(q1.instr);
+  wire [31:0] bvalA  = (dA.jal || dA.jalr) ? seqA : (dA.lui || dA.auipc) ? imm_u(q0.instr) : imm_i(q0.instr);
+  wire [31:0] bvalB  = (dB.jal || dB.jalr) ? seqB : (dB.lui || dB.auipc) ? imm_u(q1.instr) : imm_i(q1.instr);
 
   // pairing
   wire cfA   = dA.br || dA.jal || dA.jalr;
@@ -613,11 +614,12 @@ module ss2w_core
       xA_we    <= vA && dA.wr;              xB_we    <= vB && dB.wr;
       xA_late  <= dA.load || dA.mul || dA.div || dA.csr || dA.amo;
       xB_late  <= dB.load || dB.mul;
-      xA_aop   <= dA.passb ? 3'b000 : q0.instr[14:12];
-      xB_aop   <= dB.passb ? 3'b000 : q1.instr[14:12];
+      xA_aop   <= dA.alu ? q0.instr[14:12] : 3'b000;
+      xB_aop   <= dB.alu ? q1.instr[14:12] : 3'b000;
       xA_alt   <= dA.alt;                   xB_alt   <= dB.alt;
       xA_passb <= dA.passb;                 xB_passb <= dB.passb;
-      opA_a    <= d_val[0];                 opB_a    <= d_val[2];
+      opA_a    <= dA.auipc ? {q0.pc, 1'b0} : d_val[0];
+      opB_a    <= dB.auipc ? {q1.pc, 1'b0} : d_val[2];
       opA_b    <= dA.use2 ? d_val[1] : bvalA;
       opB_b    <= dB.use2 ? d_val[3] : bvalB;
       selA_a   <= d_selA_a;  selA_b <= d_selA_b;  selB_a <= d_selB_a;  selB_b <= d_selB_b;

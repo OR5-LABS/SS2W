@@ -57,20 +57,27 @@ module arty_soc #(
   // ---- peripherals --------------------------------------------------------
   logic [31:0] cycles;
   always_ff @(posedge clk) cycles <= rst ? 32'd0 : cycles + 32'd1;
-  wire tx_write   = dmem_we && dmem_addr[31:28] == 4'h1 && !dmem_addr[2];
-  wire done_write = dmem_we && dmem_addr[31:28] == 4'h2 && !dmem_addr[3];
+  // writes to the devices take effect one cycle after the access
+  logic        tx_write, done_write;
+  logic [31:0] wdata_q;
+  always_ff @(posedge clk) begin
+    tx_write   <= !rst && dmem_we && dmem_addr[31:28] == 4'h1 && !dmem_addr[2];
+    done_write <= !rst && dmem_we && dmem_addr[31:28] == 4'h2 && !dmem_addr[3];
+    wdata_q    <= dmem_wdata;
+  end
 
   localparam int DIV = CLK_HZ / BAUD;
   logic [9:0] tx_shift;
   logic [3:0] tx_bits;
   logic [15:0] tx_cnt;
   wire tx_busy     = (tx_bits != 0);
+  wire tx_status   = tx_busy || tx_write;           // a byte on its way counts as busy
   assign serial_tx = tx_busy ? tx_shift[0] : 1'b1;
   always_ff @(posedge clk) begin
     if (rst) begin
       tx_bits <= 0; tx_cnt <= 0; tx_shift <= '1;
     end else if (tx_write && !tx_busy) begin
-      tx_shift <= {1'b1, dmem_wdata[7:0], 1'b0}; tx_bits <= 4'd10; tx_cnt <= 16'(DIV-1);
+      tx_shift <= {1'b1, wdata_q[7:0], 1'b0}; tx_bits <= 4'd10; tx_cnt <= 16'(DIV-1);
     end else if (tx_busy) begin
       if (tx_cnt == 0) begin
         tx_shift <= {1'b1, tx_shift[9:1]}; tx_bits <= tx_bits - 4'd1; tx_cnt <= 16'(DIV-1);
@@ -79,16 +86,16 @@ module arty_soc #(
   end
   always_ff @(posedge clk) begin
     if (rst) begin done <= 1'b0; result <= '0; end
-    else if (done_write) begin done <= 1'b1; result <= dmem_wdata; end
+    else if (done_write) begin done <= 1'b1; result <= wdata_q; end
   end
 
   always_ff @(posedge clk) begin
     sel_q <= dmem_addr[31] ? 3'd2 : (dmem_addr[28] || dmem_addr[29]) ? 3'd3 : {2'b00, dmem_addr[2]};
-    per_q <= dmem_addr[28] ? {31'd0, tx_busy} : cycles;
+    per_q <= dmem_addr[28] ? {31'd0, tx_status} : cycles;
   end
   assign dmem_rdata = (sel_q == 3'd2) ? dram_q : (sel_q == 3'd3) ? per_q : (sel_q == 3'd1) ? dodd : de;
 
 `ifdef VERILATOR
-  always @(posedge clk) if (!rst && tx_write && !tx_busy) $write("%c", dmem_wdata[7:0]);
+  always @(posedge clk) if (!rst && tx_write && !tx_busy) $write("%c", wdata_q[7:0]);
 `endif
 endmodule

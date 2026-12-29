@@ -159,17 +159,17 @@ module ss2w_fetch
   wire [31:3] te1  = (entx.typ == BT_RET) ? ras_te : entx.te;
 
   // ---- queue -------------------------------------------------------------------
+  // A shift queue: the two oldest instructions are always in ent[0] and ent[1], so decode
+  // starts from registers.
   qent_t      ent [0:3];
-  logic [1:0] wptr, rptr;
   logic [2:0] cnt;
   wire push0 = !rdr && (cnt <= 3'd3);
   wire push1 = push0 && (cnt <= 3'd2) && avail1 && !t0;
   wire taken = push0 && (t0 || (push1 && t1));
   wire [31:1] ptgt = t0 ? tgt0 : tgt1;
   wire [31:3] pte  = t0 ? te0 : te1;
-  wire [1:0] wptr1 = wptr + 2'd1, rptr1 = rptr + 2'd1;
-  assign q0 = ent[rptr];
-  assign q1 = ent[rptr1];
+  assign q0 = ent[0];
+  assign q1 = ent[1];
   assign q0_valid = (cnt != 3'd0);
   assign q1_valid = (cnt >= 3'd2);
   qent_t n_i0, n_i1;
@@ -177,16 +177,17 @@ module ss2w_fetch
     n_i0 = '{instr: i0, pc: pc_q, comp: c0, ptaken: t0, ptgt: tgt0, bidx: bix0, ctr: ctr0};
     n_i1 = '{instr: i1, pc: pc1,  comp: c1, ptaken: t1, ptgt: tgt1, bidx: bixx, ctr: ctrx};
   end
+  // place i after 0, 1 or 2 instructions have left; the late signal pop selects last
+  function automatic qent_t place(input int i, input logic [2:0] c, input qent_t held, a, b);
+    place = (3'(i) < c) ? held : (3'(i) == c) ? a : b;
+  endfunction
   always_ff @(posedge clk) begin
-    if (rst || rdr) begin
-      wptr <= 2'd0; rptr <= 2'd0; cnt <= 3'd0;
-    end else if (ce) begin
-      if (push0) ent[wptr]  <= n_i0;
-      if (push1) ent[wptr1] <= n_i1;
-      wptr <= wptr + {1'b0, push0} + {1'b0, push1};
-      rptr <= rptr + pop;
-      cnt  <= cnt + {2'b0, push0} + {2'b0, push1} - {1'b0, pop};
-    end
+    if (rst || rdr) cnt <= 3'd0;
+    else if (ce)    cnt <= cnt + {2'b0, push0} + {2'b0, push1} - {1'b0, pop};
+    if (ce) for (int i = 0; i < 4; i++)
+      ent[i] <= pop[1] ? place(i + 2, cnt, (i < 2) ? ent[(i + 2) & 3] : n_i0, n_i0, n_i1)
+              : pop[0] ? place(i + 1, cnt, (i < 3) ? ent[(i + 1) & 3] : n_i0, n_i0, n_i1)
+              :          place(i,     cnt, ent[i], n_i0, n_i1);
   end
 
   // ---- next address ----------------------------------------------------------------
