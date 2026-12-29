@@ -10,7 +10,8 @@
 //   W : load data and product arrive; both results are written to the register file.
 //
 // A pair is two neighbouring instructions (A older, B younger). Either can be a load, a
-// store, a branch or jump, or a multiply, with at most one of each kind in a pair. B must
+// store, a branch or jump, or a multiply, with at most one of each kind in a pair and no
+// load together with a multiply. B must
 // not read or write the register that A writes, and a store does not follow a branch in
 // the same pair. Divides, CSR and system instructions, atomics and everything that can
 // trap go alone as A.
@@ -179,15 +180,13 @@ module ss2w_core
   function automatic logic is_upper(input logic [31:0] i); is_upper = i[4] && i[2]; endfunction           // LUI, AUIPC
   function automatic logic is_arith(input logic [31:0] i); is_arith = i[4] && !i[2]; endfunction          // OP, OP-IMM
 
-  function automatic logic [31:0] mux3(input logic [1:0] s, input logic [31:0] op, wa, wb);
-    mux3 = s[1] ? wb : s[0] ? wa : op;
-  endfunction
-  function automatic logic [31:0] mux4(input logic [1:0] s, input logic [31:0] opa, wa, wb, opb);
+  // operand in X: register, result of A or B of the pair before, or late_q
+  function automatic logic [31:0] mux4(input logic [1:0] s, input logic [31:0] op, wa, wb, lt);
     unique case (s)
-      2'd0: mux4 = opa;
+      2'd0: mux4 = op;
       2'd1: mux4 = wa;
       2'd2: mux4 = wb;
-      default: mux4 = opb;
+      default: mux4 = lt;
     endcase
   endfunction
 
@@ -227,16 +226,18 @@ module ss2w_core
   logic [2:0]      xA_aop, xB_aop;          // ALU function
   logic            xA_alt, xB_alt, xA_passb, xB_passb;
   logic [31:0]     opA_a, opA_b, opB_a, opB_b;
-  logic [1:0]      selA_a, selA_b, selB_a, selB_b;       // 0 register, 1 wA_alu, 2 wB_alu
-  // units that either instruction can use; 0 opA, 1 wA_alu, 2 wB_alu, 3 opB
-  logic            x_mem, x_mem_lane, x_load, x_store, x_uns, x_agu_lane, x_beat2;
+  logic [1:0]      selA_a, selA_b, selB_a, selB_b;       // 0 register, 1 wA_alu, 2 wB_alu, 3 late_q
+  // Units that either instruction can use have their own operand registers: the choice
+  // between A and B is made in D.
+  logic [31:0]     u_agu, u_sd, u_ca, u_cb, u_ma, u_mb;
+  logic            x_mem, x_mem_lane, x_load, x_store, x_uns, x_beat2;
   logic [1:0]      x_mw, sel_agu, sel_sd;
   logic [31:0]     x_agu_imm;
   logic            x_cf, x_cf_lane, x_cf_br, x_cf_jal, x_cf_jalr, x_ptaken, x_smis, x_call, x_ret;
   logic [2:0]      x_cf_f3;
   logic [31:1]     x_ptgt, x_tgt;
   logic [BHTW-1:0] x_bidx;
-  logic [1:0]      x_ctr, sel_ca, sel_cb, sel_ja;
+  logic [1:0]      x_ctr, sel_ca, sel_cb;
   logic [31:0]     x_jimm;
   logic            x_mul, x_mul_lane;
   logic [1:0]      x_mul_f3, sel_ma, sel_mb;
@@ -250,6 +251,11 @@ module ss2w_core
   logic [31:0]     wA_instr, wB_instr;
   logic [1:0]      wA_rsel, wB_rsel;        // 0 ALU, 1 load, 2 product, 3 w_spec_val
   logic [31:0]     w_spec_val;
+  logic            wA_late, wB_late;        // a loaded value or a product
+  // behind W: what is written to the register file, and the late result of the pair
+  logic            qA_we, qB_we;
+  logic [4:0]      qA_rd, qB_rd;
+  logic [31:0]     qA_res, qB_res, late_q;
   logic            w_uns, w_two, w_mul_hi;
   logic [1:0]      w_mw, w_off;
 
@@ -288,38 +294,42 @@ module ss2w_core
   wire         dbg_gpr_we = dbg_do && dbg_ar_write && !dbg_ar_csr && (dbg_ar_regno[4:0] != 5'd0);
   // while halted the debugger uses read port 0 and write port A; the pipeline is empty
   assign rf_ra[0] = (dbg_mode && dbg_ar_valid && !dbg_ar_csr) ? dbg_ar_regno[4:0] : rs1A;
-  assign rf_wea   = ce && (dbg_gpr_we | wA_we);
-  assign rf_waa   = dbg_gpr_we ? dbg_ar_regno[4:0] : wA_rd;
-  assign rf_wda   = dbg_gpr_we ? dbg_ar_wdata : wA_res;
+  assign rf_wea   = ce && (dbg_gpr_we | qA_we);
+  assign rf_waa   = dbg_gpr_we ? dbg_ar_regno[4:0] : qA_rd;
+  assign rf_wda   = dbg_gpr_we ? dbg_ar_wdata : qA_res;
 `else
   assign rf_ra[0] = rs1A;
-  assign rf_wea   = ce && wA_we;
-  assign rf_waa   = wA_rd;
-  assign rf_wda   = wA_res;
+  assign rf_wea   = ce && qA_we;
+  assign rf_waa   = qA_rd;
+  assign rf_wda   = qA_res;
 `endif
   assign rf_ra[1] = rs2A;
   assign rf_ra[2] = rs1B;
   assign rf_ra[3] = rs2B;
-  ss2w_regfile u_rf (.clk, .ra(rf_ra), .rd(rf_rd), .wea(rf_wea), .web(ce && wB_we), .waa(rf_waa), .wab(wB_rd),
-                     .wda(rf_wda), .wdb(wB_res));
+  ss2w_regfile u_rf (.clk, .ra(rf_ra), .rd(rf_rd), .wea(rf_wea), .web(ce && qB_we), .waa(rf_waa), .wab(qB_rd),
+                     .wda(rf_wda), .wdb(qB_res));
 
-  // Where does each of the four register operands come from?
-  //   written by the pair in X : from wA_alu / wB_alu in the next cycle, or wait if it is late
-  //   written by the pair in W : its result now
-  //   otherwise                : the register file
+  // Where does each of the four register operands come from? The newest writer counts.
+  //   pair in X    : from wA_alu / wB_alu in the next cycle, or wait if the result is late
+  //   pair in W    : its ALU result now, or late_q in the next cycle
+  //   pair behind W: qA_res / qB_res now, while it is written
+  //   otherwise    : the register file
   wire [3:0] d_use = {dB.use2, dB.use1, dA.use2, dA.use1};
+  wire [31:0] wA_early = (wA_rsel == 2'd3) ? w_spec_val : wA_alu;
   logic [3:0]  d_haz;
   logic [1:0]  d_xs  [0:3];
   logic [31:0] d_val [0:3];
   always_comb for (int k = 0; k < 4; k++) begin
-    logic mxa, mxb, mwa, mwb;
+    logic mxa, mxb, mwa, mwb, mqa, mqb;
     mxb = xB_we && (xB_rd == rf_ra[k]);
     mxa = xA_we && (xA_rd == rf_ra[k]);
     mwb = wB_we && (wB_rd == rf_ra[k]);
     mwa = wA_we && (wA_rd == rf_ra[k]);
+    mqb = qB_we && (qB_rd == rf_ra[k]);
+    mqa = qA_we && (qA_rd == rf_ra[k]);
     d_haz[k] = d_use[k] && (mxb ? xB_late : (mxa && xA_late));
-    d_xs[k]  = !d_use[k] ? 2'd0 : mxb ? 2'd2 : mxa ? 2'd1 : 2'd0;
-    d_val[k] = mwb ? wB_res : mwa ? wA_res : rf_rd[k];
+    d_xs[k]  = !d_use[k] ? 2'd0 : mxb ? 2'd2 : mxa ? 2'd1 : mwb ? {2{wB_late}} : {2{mwa && wA_late}};
+    d_val[k] = mwb ? wB_alu : mwa ? wA_early : mqb ? qB_res : mqa ? qA_res : rf_rd[k];
   end
 
   // pc-relative values
@@ -347,7 +357,7 @@ module ss2w_core
   wire rawAB = dA.wr && ((dB.use1 && rs1B == rdA) || (dB.use2 && rs2B == rdA));
   wire wawAB = dA.wr && dB.wr && (rdA == rdB);
   wire pairok = q1v && !irq_pend && !dA.ser && !dA.div && !dB.ser && !dB.div &&
-                !(rcapA && rcapB) && !(memA && memB) && !(dA.mul && dB.mul) && !(rcapA && dB.store) &&
+                !(rcapA && rcapB) && !(memA && memB) && !((dA.load || dA.mul) && dB.mul) && !(dA.mul && dB.load) && !(rcapA && dB.store) &&
                 !rawAB && !wawAB && !(d_haz[2] || d_haz[3]);
   wire ser_wait = (dA.ser || irq_pend) && xA_valid;
   wire issA = q0v && !blk && !ser_wait && (take_irq || !(d_haz[0] || d_haz[1]));
@@ -357,25 +367,23 @@ module ss2w_core
   // ==========================================================================
   // X : operands and units
   // ==========================================================================
-  wire [31:0] xa_A = mux3(selA_a, opA_a, wA_alu, wB_alu);
-  wire [31:0] xb_A = mux3(selA_b, opA_b, wA_alu, wB_alu);
-  wire [31:0] xa_B = mux3(selB_a, opB_a, wA_alu, wB_alu);
-  wire [31:0] xb_B = mux3(selB_b, opB_b, wA_alu, wB_alu);
+  wire [31:0] xa_A = mux4(selA_a, opA_a, wA_alu, wB_alu, late_q);
+  wire [31:0] xb_A = mux4(selA_b, opA_b, wA_alu, wB_alu, late_q);
+  wire [31:0] xa_B = mux4(selB_a, opB_a, wA_alu, wB_alu, late_q);
+  wire [31:0] xb_B = mux4(selB_b, opB_b, wA_alu, wB_alu, late_q);
   logic [31:0] yA, yB;
   ss2w_alu u_alu_a (.op(xA_aop), .alt(xA_alt), .a(xA_passb ? 32'd0 : xa_A), .b(xb_A), .y(yA));
   ss2w_alu u_alu_b (.op(xB_aop), .alt(xB_alt), .a(xB_passb ? 32'd0 : xa_B), .b(xb_B), .y(yB));
 
   // address of a load, a store or an atomic
-  wire [31:0] agu_base = mux4(sel_agu, opA_a, wA_alu, wB_alu, opB_a);
+  wire [31:0] agu_base = mux4(sel_agu, u_agu, wA_alu, wB_alu, late_q);
   wire [31:0] agu      = agu_base + x_agu_imm;
   wire [1:0]  off      = agu[1:0];
-  wire [31:0] sd       = mux4(sel_sd, opA_b, wA_alu, wB_alu, opB_b);
-  // JALR
-  wire [31:0] jbase    = mux4(sel_ja, opA_a, wA_alu, wB_alu, opB_a);
-  wire [31:0] jsum     = jbase + x_jimm;
-  // branch
-  wire [31:0] ca = mux4(sel_ca, opA_a, wA_alu, wB_alu, opB_a);
-  wire [31:0] cb = mux4(sel_cb, opA_b, wA_alu, wB_alu, opB_b);
+  wire [31:0] sd       = mux4(sel_sd, u_sd, wA_alu, wB_alu, late_q);
+  // branch and JALR
+  wire [31:0] ca = mux4(sel_ca, u_ca, wA_alu, wB_alu, late_q);
+  wire [31:0] cb = mux4(sel_cb, u_cb, wA_alu, wB_alu, late_q);
+  wire [31:0] jsum = ca + x_jimm;
   wire cmp_eq  = (ca == cb);
   wire cmp_ltu = (ca < cb);
   wire cmp_lt  = (ca[31] != cb[31]) ? ca[31] : cmp_ltu;
@@ -386,8 +394,8 @@ module ss2w_core
     default: br_tk = cmp_ltu ^ x_cf_f3[0];
   endcase
   // multiplier operands
-  wire [31:0] ma = mux4(sel_ma, opA_a, wA_alu, wB_alu, opB_a);
-  wire [31:0] mb = mux4(sel_mb, opA_b, wA_alu, wB_alu, opB_b);
+  wire [31:0] ma = mux4(sel_ma, u_ma, wA_alu, wB_alu, late_q);
+  wire [31:0] mb = mux4(sel_mb, u_mb, wA_alu, wB_alu, late_q);
 
   // ---- control transfer: was the fetch right? -------------------------------
   wire        cf_taken = x_cf_br ? br_tk : (x_cf_jal || x_cf_jalr);
@@ -572,9 +580,6 @@ module ss2w_core
   wire        d_mul_b  = !dA.mul;
   wire [1:0]  d_selA_a = d_xs[0], d_selA_b = d_xs[1];
   wire [1:0]  d_selB_a = d_xs[2], d_selB_b = d_xs[3];
-  function automatic logic [1:0] unit(input logic lane_b, input logic [1:0] sa, sb);
-    unit = !lane_b ? sa : (sb == 2'd0) ? 2'd3 : sb;
-  endfunction
   qent_t qc; dec_t dc;
   assign qc = d_cf_b ? q1 : q0;
   assign dc = d_cf_b ? dB : dA;
@@ -596,9 +601,8 @@ module ss2w_core
       // the pair stays: keep the operands, the pair before it leaves W
       opA_a <= xa_A; opA_b <= xb_A; opB_a <= xa_B; opB_b <= xb_B;
       selA_a <= 2'd0; selA_b <= 2'd0; selB_a <= 2'd0; selB_b <= 2'd0;
-      sel_agu <= {2{x_agu_lane}}; sel_sd <= {2{x_mem_lane}};
-      sel_ca  <= {2{x_cf_lane}};  sel_cb <= {2{x_cf_lane}}; sel_ja <= {2{x_cf_lane}};
-      sel_ma  <= {2{x_mul_lane}}; sel_mb <= {2{x_mul_lane}};
+      u_agu <= agu_base; u_sd <= sd; u_ca <= ca; u_cb <= cb; u_ma <= ma; u_mb <= mb;
+      sel_agu <= 2'd0; sel_sd <= 2'd0; sel_ca <= 2'd0; sel_cb <= 2'd0; sel_ma <= 2'd0; sel_mb <= 2'd0;
       if (xing) begin x_beat2 <= 1'b1; x_agu_imm <= x_agu_imm + 32'd4; end
     end else begin
       xA_valid <= vA;                       xB_valid <= vB;
@@ -621,15 +625,16 @@ module ss2w_core
       // address unit
       x_mem      <= vI && (memA || (pairok && memB));
       x_mem_lane <= d_mem_b;
-      x_agu_lane <= d_mem_b;
       x_load     <= d_mem_b ? dB.load : dA.load;
       x_store    <= storeM;
       x_mw       <= instrM[13:12];
       x_uns      <= instrM[14];
       x_agu_imm  <= dA.amo ? 32'd0 : storeM ? imm_s(instrM) : imm_i(instrM);
       x_beat2    <= 1'b0;
-      sel_agu    <= unit(d_mem_b, d_selA_a, d_selB_a);
-      sel_sd     <= unit(d_mem_b, d_selA_b, d_selB_b);
+      sel_agu    <= d_mem_b ? d_selB_a : d_selA_a;
+      u_agu      <= d_mem_b ? d_val[2] : d_val[0];
+      u_sd       <= d_mem_b ? d_val[3] : d_val[1];
+      sel_sd     <= d_mem_b ? d_selB_b : d_selA_b;
       // control transfer
       x_cf       <= vI && (rcapA || (pairok && rcapB));
       x_cf_lane  <= d_cf_b;
@@ -645,15 +650,18 @@ module ss2w_core
       x_call     <= (dc.jal || dc.jalr) && linkrd;
       x_ret      <= dc.jalr && linkrs && !linkrd;
       x_jimm     <= imm_i(qc.instr);
-      sel_ca     <= unit(d_cf_b, d_selA_a, d_selB_a);
-      sel_cb     <= unit(d_cf_b, d_selA_b, d_selB_b);
-      sel_ja     <= unit(d_cf_b, d_selA_a, d_selB_a);
+      sel_ca     <= d_cf_b ? d_selB_a : d_selA_a;
+      u_ca       <= d_cf_b ? d_val[2] : d_val[0];
+      u_cb       <= d_cf_b ? d_val[3] : d_val[1];
+      sel_cb     <= d_cf_b ? d_selB_b : d_selA_b;
       // multiplier
       x_mul      <= vI && (dA.mul || (pairok && dB.mul));
       x_mul_lane <= d_mul_b;
       x_mul_f3   <= d_mul_b ? q1.instr[13:12] : q0.instr[13:12];
-      sel_ma     <= unit(d_mul_b, d_selA_a, d_selB_a);
-      sel_mb     <= unit(d_mul_b, d_selA_b, d_selB_b);
+      sel_ma     <= d_mul_b ? d_selB_a : d_selA_a;
+      u_ma       <= d_mul_b ? d_val[2] : d_val[0];
+      u_mb       <= d_mul_b ? d_val[3] : d_val[1];
+      sel_mb     <= d_mul_b ? d_selB_b : d_selA_b;
       // alone
       x_ser      <= dA.ser || take_irq;
       x_csr      <= dA.csr;   x_ecall <= dA.ecall;  x_ebreak <= dA.ebreak;  x_mret <= dA.mret;
@@ -694,6 +702,8 @@ module ss2w_core
     wA_pc    <= xA_pc;       wB_pc    <= xB_pc;
     wA_instr <= xA_instr;    wB_instr <= xB_instr;
     wA_rsel  <= spec ? 2'd3 : (x_mem && x_load && !x_mem_lane) ? 2'd1 : (x_mul && !x_mul_lane) ? 2'd2 : 2'd0;
+    wA_late  <= !spec && ((x_mem && x_load && !x_mem_lane) || (x_mul && !x_mul_lane));
+    wB_late  <= (x_mem && x_load && x_mem_lane) || (x_mul && x_mul_lane);
     wB_rsel  <= (x_mem && x_load && x_mem_lane) ? 2'd1 : (x_mul && x_mul_lane) ? 2'd2 : 2'd0;
     w_spec_val <= x_div ? div_result : x_csr ? csr_rdata :
                   x_sc ? {31'b0, !sc_ok} : x_lr ? dmem_rdata : amo_old;
@@ -726,6 +736,17 @@ module ss2w_core
     endcase
   end
 
+  // The register file is written one cycle later, from registers. A pair has at most one
+  // late result.
+  always_ff @(posedge clk) begin
+    if (rst) begin qA_we <= 1'b0; qB_we <= 1'b0; end
+    else if (ce) begin qA_we <= wA_we; qB_we <= wB_we; end
+    if (ce) begin
+      qA_rd <= wA_rd; qB_rd <= wB_rd; qA_res <= wA_res; qB_res <= wB_res;
+      late_q <= ((wA_rsel == 2'd2) || (wB_rsel == 2'd2)) ? mul_res : w_load;
+    end
+  end
+
   assign retA_valid = ce && wA_valid; assign retA_pc = {wA_pc, 1'b0}; assign retA_instr = wA_instr;
   assign retA_rd_we = wA_we;    assign retA_rd = wA_rd;         assign retA_val   = wA_res;
   assign retB_valid = ce && wB_valid; assign retB_pc = {wB_pc, 1'b0}; assign retB_instr = wB_instr;
@@ -743,7 +764,7 @@ module ss2w_core
   assign dbg_freeze     = dbg_mode | halt_req | (dbg_haltreq & ~dbg_mode);
   assign dbg_resume_now = dbg_mode & dbg_resumereq;
   wire [31:0] dcsr_val  = {4'd4, 12'd0, dcsr_ebreakm, 6'd0, dcsr_cause, 3'd0, 1'b0, 2'b11};
-  wire pipe_empty = !xA_valid && !wA_valid && !wB_valid && !rdr_q;
+  wire pipe_empty = !xA_valid && !wA_valid && !wB_valid && !qA_we && !qB_we && !rdr_q;
   assign dbg_ar_rdata = !dbg_ar_csr             ? rf_rd[0]
                       : (dbg_ar_regno == 12'h7b0) ? dcsr_val
                       : (dbg_ar_regno == 12'h7b1) ? {dpc, 1'b0}
