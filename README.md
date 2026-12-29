@@ -21,10 +21,11 @@ A compact dual-issue **RV32IMAC** core written in SystemVerilog, with no third-p
 | | |
 | :--- | :--- |
 | **ISA** | `RV32IMAC + Zicsr + Zifencei + Zicntr`, machine mode |
-| **Pipeline** | 3-stage dual-issue superscalar (Fetch / Execute / Writeback) |
-| **Issue Width** | 2-way in-order (Lane A: full ALU/MDU/LSU/CSR; Lane B: simple ALU) |
-| **Branch Predictor** | gshare BHT (256 × 2-bit) + 64-entry BTB + 8-entry return address stack |
-| **Memory Interface** | Two instruction words and one data word, read in the same cycle as the address |
+| **Pipeline** | 5 stages, in order: two for fetch, decode, execute, writeback |
+| **Issue Width** | 2 instructions per cycle; either can be a load, store, branch, jump or multiply, one of each kind per pair |
+| **Branch Predictor** | gshare (8,192 × 2-bit) + 1,024-entry BTB, both in block RAM, + 8-entry return address stack |
+| **Memory Interface** | Two instruction words and one data word per cycle, for clocked memories (data one cycle after the address), with an optional wait input |
+| **Interrupts** | Machine timer, software and external |
 | **Memory Map** | 32 KB IMEM (`0x0000_0000`), 32 KB DRAM (`0x8000_0000`), Tohost (`0x2000_0000`) |
 | **Debug** | RISC-V Abstract Command Debug Port (`-DRISCV_DEBUG`) |
 | **Formal** | Dual-channel RISC-V Formal Interface (`-DRISCV_FORMAL`) |
@@ -34,9 +35,10 @@ A compact dual-issue **RV32IMAC** core written in SystemVerilog, with no third-p
 
 ## Features
 
-- **Pairing rule:** two instructions issue together when neither depends on the other; pairs must be aligned 32-bit instructions
-- **Misprediction:** corrected by a 1-cycle flush in the execute stage
-- **Atomics** execute on lane A; compressed instructions are expanded in fetch
+- **Pairing rule:** two neighbouring instructions start together when the second does not need the first; 16-bit and 32-bit instructions pair at any address
+- **Prediction:** a correct one costs nothing, a wrong one four cycles
+- **Loads and multiplies** deliver their result with one cycle of delay
+- **Atomics, divides, CSR and system instructions** go alone
 - **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
 - **Counters:** `mcycle` and `minstret`, 64 bits wide; `minstret` counts both instructions of a pair
 - **Traps:** illegal and reserved encodings, accesses to missing or read-only CSRs, misaligned atomics
@@ -52,7 +54,7 @@ Measured on a Digilent Arty A7-100T at 25 MHz, code and data in on-chip block RA
 | CoreMark, `rv32im` | **4.675 CoreMark/MHz** | 116.9 CoreMark |
 | Dhrystone 2.1 | **1.859 DMIPS/MHz** | 46.5 DMIPS |
 
-The core reads memory in the same cycle as the address; the board design provides this with block RAMs that read on the falling clock edge. The scores apply to such a memory.
+Code and data are read with the normal one-cycle delay of block RAM.
 
 Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/). Details: [tests.md](tests.md).
 
@@ -114,14 +116,18 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 ```text
 SS2W/
 ├── rtl/
-│   ├── ss2w_core.sv            2-way superscalar core
-│   ├── ss2w_regfile.sv         multi-port register file
+│   ├── ss2w_pkg.sv             shared types
+│   ├── ss2w_fetch.sv           fetch, prediction, instruction queue
+│   ├── ss2w_core.sv            decode, execute, writeback, traps, debug
+│   ├── ss2w_alu.sv             ALU
+│   ├── ss2w_div.sv             divider
+│   ├── ss2w_regfile.sv         register file, 4 read and 2 write ports
 │   └── ss2w_soc.sv             SoC wrapper with IMEM/DRAM/tohost
 ├── shared/three_sipp_esr/rtl/  shared sub-modules
 ├── tb/                         testbenches (smoke, debug, halt, RVFI)
 ├── sw/directed/                directed test programs
 ├── tests/                      regression baseline
-├── verif/                      architecture test setup and results
+├── verif/                      architecture tests, comparison with Spike, results
 ├── fpga/arty_bench/            benchmarks on the Arty A7-100T
 ├── programs/                   smoke test builder
 └── docs/                       design notes
