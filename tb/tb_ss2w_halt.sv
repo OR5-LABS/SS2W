@@ -1,5 +1,5 @@
 // tb_ss2w_halt.sv — halt/resume at random moments while sw/directed/halt_stress.S runs.
-// +IMEM=<hex>. Clocked memories, as in ss2w_soc.
+// +IMEM=<hex> [+SEED=<n>]. Clocked memories, as in ss2w_soc.
 `timescale 1ns/1ps
 module tb_ss2w_halt;
   logic clk = 1'b0; always #5 clk = ~clk;
@@ -24,6 +24,7 @@ module tb_ss2w_halt;
     .dbg_ar_csr(1'b0), .dbg_ar_regno(12'd0), .dbg_ar_wdata(32'd0), .dbg_ar_rdata(), .dbg_ar_done());
   initial begin
     if (!$value$plusargs("IMEM=%s", f)) begin $display("no +IMEM"); $finish; end
+    if (!$value$plusargs("SEED=%d", seed)) seed = 1;          // another pattern of halts
     for (i = 0; i < 8192; i = i + 1) begin imem[i] = 32'h13; dram[i] = 0; end
     $readmemh(f, imem);
     repeat (5) @(negedge clk); rst = 0; repeat (20) @(negedge clk);
