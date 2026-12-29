@@ -24,7 +24,9 @@ module dut #(parameter bit STALL = 0, IRQ_EN = 1, parameter int unsigned BTB_BIT
   always_ff @(posedge clk) lfsr <= rst ? 32'h1 : {lfsr[30:0], lfsr[31] ^ lfsr[21] ^ lfsr[1] ^ lfsr[0]};
   wire wait_more = STALL && lfsr[0];
   always_ff @(posedge clk) begin
-    ire <= 32'hDEAD_BEEF; iro <= 32'hDEAD_BEEF; dr <= 32'hDEAD_BEEF;
+    // instruction words stay until the next read; everything else is garbage
+    if (rst || ien) begin ire <= 32'hDEAD_BEEF; iro <= 32'hDEAD_BEEF; end
+    dr <= 32'hDEAD_BEEF;
     if (rst) begin busy <= 1'b0; ip <= 1'b0; dp <= 1'b0; perr <= 1'b0; end
     else if (busy) begin
       if (ien || dre || dwe) perr <= 1'b1;
@@ -55,7 +57,7 @@ module dut #(parameter bit STALL = 0, IRQ_EN = 1, parameter int unsigned BTB_BIT
 `else
   assign irdr = 1'b0;
 `endif
-  wire ce = !(STALL && busy);
+  wire ce = c.ce;
   assign irq_now = !rst && ce && c.x_trap && c.x_int, irq_cause = c.x_int_cause, irq_pc = {c.xA_pc, 1'b0};
   always_ff @(posedge clk) begin
     if (ce) rmip <= irq;

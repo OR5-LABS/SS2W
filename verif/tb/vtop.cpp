@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
     if ((t.rvfi_valid0 || t.rvfi_valid1) && !t.rst && !bus.empty()) { terr++; bus.clear(); }   // a write that no retired instruction reports
     // clocked memories: addresses and write data now, read data in the next cycle; a read sees the old word
     bool we = t.dmem_we && !t.rst; uint32_t da = t.dmem_addr, wd = t.dmem_wdata, be = t.dmem_be;
-    uint32_t ie = rd32(t.imem_addr_e), io = rd32(t.imem_addr_o), dr = t.dmem_re ? load(da) : 0xDEADBEEFu;   // no valid data unless requested
+    uint32_t ie = t.imem_en ? rd32(t.imem_addr_e) : t.imem_rdata_e, io = t.imem_en ? rd32(t.imem_addr_o) : t.imem_rdata_o, dr = t.dmem_re ? load(da) : 0xDEADBEEFu;   // no valid data unless requested
     if (!t.rst && ((t.imem_addr_e & 4) || !(t.imem_addr_o & 4))) { fprintf(stderr, "instruction address on the wrong port: %08x %08x\n", t.imem_addr_e, t.imem_addr_o); return 4; }
     t.clk = 1; t.eval();
     if (we) { store(da, wd, be); bus.push_back({da, be, wd}); }
