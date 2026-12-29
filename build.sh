@@ -12,9 +12,8 @@ if [ ! -f sim/tb_ss2w ] || [ -n "$(find rtl/ tb/ shared/ -newer sim/tb_ss2w 2>/d
   verilator --binary -j 0 \
     -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN \
     -I"$G" -Irtl \
-    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_csr.sv" \
-    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_branch.sv" "$G/three_sipp_esr_rvc.sv" \
-    rtl/ss2w_regfile.sv rtl/ss2w_core.sv rtl/ss2w_soc.sv tb/tb_ss2w.sv \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_csr.sv" "$G/three_sipp_esr_rvc.sv" \
+    rtl/ss2w_pkg.sv rtl/ss2w_alu.sv rtl/ss2w_div.sv rtl/ss2w_regfile.sv rtl/ss2w_fetch.sv rtl/ss2w_core.sv rtl/ss2w_soc.sv tb/tb_ss2w.sv \
     --top-module tb_ss2w --prefix Vtb_ss2w -o ../sim/tb_ss2w
 fi
 echo "Running smoke..."

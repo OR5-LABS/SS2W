@@ -7,8 +7,8 @@ set cells [file normalize $root/../../shared/three_sipp_esr/rtl]
 file mkdir $out
 file copy -force [file normalize $mem] $out/firmware.mem
 cd $out
-read_verilog -sv [list $cells/three_sipp_esr_pkg.sv $cells/three_sipp_esr_alu.sv $cells/three_sipp_esr_muldiv.sv $cells/three_sipp_esr_csr.sv $cells/three_sipp_esr_immgen.sv $cells/three_sipp_esr_branch.sv $cells/three_sipp_esr_rvc.sv]
-read_verilog -sv [list $rtl/ss2w_regfile.sv $rtl/ss2w_core.sv $root/rtl/arty_soc.sv $root/rtl/arty_top.sv]
+read_verilog -sv [list $cells/three_sipp_esr_pkg.sv $cells/three_sipp_esr_csr.sv $cells/three_sipp_esr_rvc.sv]
+read_verilog -sv [list $rtl/ss2w_pkg.sv $rtl/ss2w_alu.sv $rtl/ss2w_div.sv $rtl/ss2w_regfile.sv $rtl/ss2w_fetch.sv $rtl/ss2w_core.sv $root/rtl/arty_soc.sv $root/rtl/arty_top.sv]
 read_xdc $root/rtl/arty_a7_100t.xdc
 # even and odd words go to separate block RAM banks (rtl/arty_soc.sv)
 set f [open firmware.mem]; set words [split [string trim [read $f]] "\n"]; close $f

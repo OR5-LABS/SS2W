@@ -1,36 +1,27 @@
 // ============================================================================
-// ss2w_regfile.sv — 32x32 register file with 4 read + 2 write ports, for the
-// dual-issue superscalar SS2W core. x0 reads as zero. Two simultaneous writes
-// to different registers are supported (the core forbids same-rd dual-issue).
+// ss2w_regfile.sv - 32 x 32 register file with 4 read and 2 write ports.
+// Each write port has its own LUT memory; a bit for each register tells which of the two
+// holds the newer value. x0 is never written and reads as zero from the initial contents.
+// The two write ports never write the same register in one cycle.
 // ============================================================================
-`include "three_sipp_esr_pkg.sv"
-
-module ss2w_regfile
-  import three_sipp_esr_pkg::*;
-(
-  input  logic            clk,
-  // lane A reads
-  input  logic [4:0]      ra1a, ra2a,
-  output logic [XLEN-1:0] rd1a, rd2a,
-  // lane B reads
-  input  logic [4:0]      ra1b, ra2b,
-  output logic [XLEN-1:0] rd1b, rd2b,
-  // two write ports
-  input  logic            wea, web,
-  input  logic [4:0]      waa, wab,
-  input  logic [XLEN-1:0] wda, wdb
+module ss2w_regfile (
+  input  logic        clk,
+  input  logic [4:0]  ra [0:3],
+  output logic [31:0] rd [0:3],
+  input  logic        wea, web,
+  input  logic [4:0]  waa, wab,
+  input  logic [31:0] wda, wdb
 );
-  logic [XLEN-1:0] regs [1:31];
-  integer ri;
-  initial for (ri = 1; ri < 32; ri = ri + 1) regs[ri] = '0;   // deterministic power-up
-
-  assign rd1a = (ra1a==5'd0) ? '0 : regs[ra1a];
-  assign rd2a = (ra2a==5'd0) ? '0 : regs[ra2a];
-  assign rd1b = (ra1b==5'd0) ? '0 : regs[ra1b];
-  assign rd2b = (ra2b==5'd0) ? '0 : regs[ra2b];
-
+  (* ram_style = "distributed" *) logic [31:0] ma [0:31];
+  (* ram_style = "distributed" *) logic [31:0] mb [0:31];
+  logic [31:0] newer_b = 32'd0;
+  integer i;
+  initial for (i = 0; i < 32; i = i + 1) begin ma[i] = 32'd0; mb[i] = 32'd0; end
   always_ff @(posedge clk) begin
-    if (wea && waa!=5'd0) regs[waa] <= wda;
-    if (web && wab!=5'd0) regs[wab] <= wdb;   // waa != wab guaranteed by core
+    if (wea) begin ma[waa] <= wda; newer_b[waa] <= 1'b0; end
+    if (web) begin mb[wab] <= wdb; newer_b[wab] <= 1'b1; end
   end
+  generate for (genvar g = 0; g < 4; g++) begin : g_rd
+    assign rd[g] = newer_b[ra[g]] ? mb[ra[g]] : ma[ra[g]];
+  end endgenerate
 endmodule

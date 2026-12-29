@@ -10,8 +10,8 @@ done
 [ -n "$PFX" ] || { echo "no RISC-V GCC found (set RISCV_TC)"; exit 1; }
 G=shared/three_sipp_esr/rtl; mkdir -p sim programs/build
 V="${VERILATOR:-verilator --binary --timing -j ${JOBS:-2} -Wno-fatal -Wno-BLKLOOPINIT -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-UNOPTFLAT -Wno-TIMESCALEMOD -Wno-MULTIDRIVEN}"
-CORE="$G/three_sipp_esr_pkg.sv $G/three_sipp_esr_alu.sv $G/three_sipp_esr_muldiv.sv $G/three_sipp_esr_csr.sv
-  $G/three_sipp_esr_immgen.sv $G/three_sipp_esr_branch.sv $G/three_sipp_esr_rvc.sv rtl/ss2w_regfile.sv rtl/ss2w_core.sv"
+CORE="$G/three_sipp_esr_pkg.sv $G/three_sipp_esr_csr.sv $G/three_sipp_esr_rvc.sv rtl/ss2w_pkg.sv rtl/ss2w_alu.sv rtl/ss2w_div.sv
+  rtl/ss2w_regfile.sv rtl/ss2w_fetch.sv rtl/ss2w_core.sv"
 $V -I$G -Irtl --top-module tb_ss2w --Mdir sim/v_directed -o ../tb_directed $CORE rtl/ss2w_soc.sv tb/tb_ss2w.sv > sim/build_directed.log 2>&1 \
   || { tail -20 sim/build_directed.log; echo "directed: build FAILED"; exit 1; }
 $V -DRISCV_DEBUG -I$G -Irtl --top-module tb_ss2w_halt --Mdir sim/v_halt -o ../tb_halt $CORE tb/tb_ss2w_halt.sv > sim/build_halt.log 2>&1 \

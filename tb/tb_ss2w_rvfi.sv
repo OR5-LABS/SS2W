@@ -41,6 +41,12 @@ module tb_ss2w_rvfi;
     rst = 1'b1; repeat (4) @(posedge clk); rst = 1'b0;
   end
 
+  // data bus of the previous cycle: a store writes in X and retires one cycle later
+  logic q_we; logic [3:0] q_be; logic [31:0] q_addr, q_wdata;
+  always @(posedge clk) begin
+    q_we <= dut.u_core.dmem_we; q_be <= dut.u_core.dmem_be;
+    q_addr <= dut.u_core.dmem_addr; q_wdata <= dut.u_core.dmem_wdata;
+  end
   logic [63:0] expect_order = 64'd0;
   logic [31:0] prev_pc_wdata; logic have_prev = 1'b0;
   logic        prev_trap = 1'b0;
@@ -109,22 +115,21 @@ module tb_ss2w_rvfi;
       end
 
       // (e) store: the RVFI store fields must reflect the write the core is
-      //     actually committing on the bus this cycle. Compare rvfi_mem_* on the
-      //     retiring (lane-A) channel against the live dmem_* bus, and confirm
-      //     the SoC latched the masked bytes into golden dram (checked next cyc).
-      if (wmask != 4'd0 && ch == 0) begin
+      //     put on the bus in the cycle before it retires. Compare rvfi_mem_* of
+      //     the retiring instruction with the dmem_* bus of that cycle.
+      if (wmask != 4'd0) begin
         stores = stores + 1;
-        if (dut.u_core.dmem_we !== 1'b1) begin errors=errors+1;
+        if (q_we !== 1'b1) begin errors=errors+1;
           $display("[RVFI] FAIL(e): ch%0d wmask!=0 but dmem_we=0 (order %0d)", ch, ordv); end
-        if (wmask !== dut.u_core.dmem_be) begin errors=errors+1;
-          $display("[RVFI] FAIL(e): ch%0d wmask=%b != dmem_be=%b (order %0d)", ch, wmask, dut.u_core.dmem_be, ordv); end
-        if (maddr !== {dut.u_core.dmem_addr[31:2],2'b00}) begin errors=errors+1;
-          $display("[RVFI] FAIL(e): ch%0d mem_addr=%08x != dmem_addr=%08x (order %0d)", ch, maddr, dut.u_core.dmem_addr, ordv); end
+        if (wmask !== q_be) begin errors=errors+1;
+          $display("[RVFI] FAIL(e): ch%0d wmask=%b != dmem_be=%b (order %0d)", ch, wmask, q_be, ordv); end
+        if (maddr !== {q_addr[31:2],2'b00}) begin errors=errors+1;
+          $display("[RVFI] FAIL(e): ch%0d mem_addr=%08x != dmem_addr=%08x (order %0d)", ch, maddr, q_addr, ordv); end
         // masked store bytes must agree with the bus wdata
-        if (wmask[0] && mwd[7:0]   !== dut.u_core.dmem_wdata[7:0])   begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte0 mismatch (order %0d)", ch, ordv); end
-        if (wmask[1] && mwd[15:8]  !== dut.u_core.dmem_wdata[15:8])  begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte1 mismatch (order %0d)", ch, ordv); end
-        if (wmask[2] && mwd[23:16] !== dut.u_core.dmem_wdata[23:16]) begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte2 mismatch (order %0d)", ch, ordv); end
-        if (wmask[3] && mwd[31:24] !== dut.u_core.dmem_wdata[31:24]) begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte3 mismatch (order %0d)", ch, ordv); end
+        if (wmask[0] && mwd[7:0]   !== q_wdata[7:0])   begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte0 mismatch (order %0d)", ch, ordv); end
+        if (wmask[1] && mwd[15:8]  !== q_wdata[15:8])  begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte1 mismatch (order %0d)", ch, ordv); end
+        if (wmask[2] && mwd[23:16] !== q_wdata[23:16]) begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte2 mismatch (order %0d)", ch, ordv); end
+        if (wmask[3] && mwd[31:24] !== q_wdata[31:24]) begin errors=errors+1; $display("[RVFI] FAIL(e): ch%0d wdata byte3 mismatch (order %0d)", ch, ordv); end
         cur = cur; // (unused; retained to silence lint on the declared temp)
       end
     end

@@ -31,7 +31,7 @@ module tb_ss2w_debug;
   logic rst;
 
   // ---- core <-> memory wiring ----
-  logic [XLEN-1:0] imem_addr, imem_rdata, imem_rdata2;
+  logic [XLEN-1:0] imem_addr_e, imem_addr_o, imem_rdata_e, imem_rdata_o;
   logic [XLEN-1:0] dmem_addr, dmem_wdata, dmem_rdata;
   logic            dmem_re, dmem_we; logic [3:0] dmem_be;
 
@@ -48,7 +48,8 @@ module tb_ss2w_debug;
 
   ss2w_core dut (
     .clk(clk), .rst(rst),
-    .imem_addr(imem_addr), .imem_rdata(imem_rdata), .imem_rdata2(imem_rdata2),
+    .imem_addr_e(imem_addr_e), .imem_addr_o(imem_addr_o), .imem_rdata_e(imem_rdata_e), .imem_rdata_o(imem_rdata_o),
+    .irq_timer(1'b0), .irq_soft(1'b0), .irq_ext(1'b0),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
     .dmem_be(dmem_be), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
     .retA_valid(rAv), .retA_pc(rApc), .retA_instr(rAin),
@@ -62,7 +63,7 @@ module tb_ss2w_debug;
   );
 
   // ---- flat memory model ----
-  //  IMEM: word-addressed at low addresses (base 0). Two-word fetch.
+  //  IMEM: word-addressed at low addresses (base 0). One even and one odd word per cycle.
   //  DRAM: base 0x8000_0000. Data loads/stores hit whichever region.
   localparam int unsigned IW = 8192;                 // imem words
   localparam int unsigned DW = 8192;                 // dram words
@@ -70,15 +71,14 @@ module tb_ss2w_debug;
   logic [XLEN-1:0] imem [0:IW-1];
   logic [XLEN-1:0] dram [0:DW-1];
 
-  // instruction fetch (word @ addr, word @ addr+4)
-  wire [$clog2(IW)-1:0] iidx = imem_addr[$clog2(IW)+1:2];
-  assign imem_rdata  = imem[iidx];
-  assign imem_rdata2 = imem[iidx + 1'b1];
-
-  // data path: DRAM (0x8000_0000) or low IMEM region
+  // clocked memories: data one cycle after the address
   wire in_dram = (dmem_addr >= DBASE) && (dmem_addr < DBASE + DW*4);
   wire [$clog2(DW)-1:0] didx = dmem_addr[$clog2(DW)+1:2] - DBASE[$clog2(DW)+1:2];
-  assign dmem_rdata = in_dram ? dram[didx] : 32'h0;
+  always_ff @(posedge clk) begin
+    imem_rdata_e <= imem[imem_addr_e[$clog2(IW)+1:2]];
+    imem_rdata_o <= imem[imem_addr_o[$clog2(IW)+1:2]];
+    dmem_rdata   <= in_dram ? dram[didx] : 32'h0;
+  end
 
   wire [XLEN-1:0] cur = dram[didx];
   wire [XLEN-1:0] merged = {dmem_be[3]?dmem_wdata[31:24]:cur[31:24],
