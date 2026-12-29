@@ -549,7 +549,7 @@ module ss2w_core
     t_call  <= x_call;
     t_cond  <= x_cf_br;
     t_taken <= cf_taken;
-    t_tgt   <= cf_next;
+    t_tgt   <= x_cf_jalr ? jsum[31:1] : x_tgt;           // used only when it was taken
     t_bidx  <= x_bidx;
     t_ctr   <= x_ctr;
   end
