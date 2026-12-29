@@ -24,7 +24,7 @@ module ss2w_fetch
   parameter logic [31:0] RESET_PC = 32'h0000_0000,
   parameter bit          RVC_PAIR = 1'b1,   // a 16-bit instruction can be one of the two
   parameter int unsigned BTB_BITS = 9,      // index bits of each of the two target banks
-  parameter int unsigned BTB_TAG  = 8
+  parameter int unsigned BTB_TAG  = 6
 )(
   input  logic        clk,
   input  logic        rst,
@@ -94,9 +94,7 @@ module ss2w_fetch
   assign ent1 = b0 ? bt_e : bt_o;
   wire [1:0] ctr0 = b0 ? bh_o : bh_e, ctr1 = b0 ? bh_e : bh_o;
   wire [BHTW-1:0] bix0 = b0 ? bix_o_q : bix_e_q, bix1 = b0 ? bix_e_q : bix_o_q;
-  // each bank compares its tag with the index that was read, kept in a register
-  logic [BTB_TAG-1:0] tag_e_q, tag_o_q;
-  wire me = (bt_e.tag == tag_e_q), mo = (bt_o.tag == tag_o_q);
+  logic [BTB_TAG-1:0] tag_e_q, tag_o_q;       // tags of the addresses that were read
 
   logic [59:0] ras [0:7];                    // {address, even index}
   logic [31:1] ras_top;
@@ -107,9 +105,22 @@ module ss2w_fetch
   function automatic logic tk(input logic [1:0] typ, input logic [1:0] ctr, input logic rok);
     tk = (typ == BT_JUMP) || (typ == BT_RET && rok) || (typ == BT_BRANCH && ctr[1]);
   endfunction
-  // the first word counts only from the halfword at which the block starts
-  wire tke = !nopred && me && tk(bt_e.typ, bh_e, ras_ok) && (b0 || bt_e.hw || !p0);
-  wire tko = !nopred && mo && tk(bt_o.typ, bh_o, ras_ok) && (!b0 || bt_o.hw || !p0);
+  // Does an entry predict a transfer? The block RAM outputs are late, so each bank decides in
+  // two levels of logic: tag in two halves and kind (first), all of it with go (second).
+  // Of the first word only the part from the start of the block counts.
+  wire go;                                   // the block is taken and may be predicted in
+  localparam int unsigned TH = BTB_TAG / 2;
+  wire ps_e = b0 || !p0, ps_o = !b0 || !p0;
+  (* keep = "true" *) wire ha_e = (bt_e.tag[TH-1:0] == tag_e_q[TH-1:0]);
+  (* keep = "true" *) wire ha_o = (bt_o.tag[TH-1:0] == tag_o_q[TH-1:0]);
+  (* keep = "true" *) wire hb_e = (bt_e.tag[BTB_TAG-1:TH] == tag_e_q[BTB_TAG-1:TH]);
+  (* keep = "true" *) wire hb_o = (bt_o.tag[BTB_TAG-1:TH] == tag_o_q[BTB_TAG-1:TH]);
+  (* keep = "true" *) wire hc_e = tk(bt_e.typ, bh_e, ras_ok) && (bt_e.hw || ps_e);
+  (* keep = "true" *) wire hc_o = tk(bt_o.typ, bh_o, ras_ok) && (bt_o.hw || ps_o);
+  (* keep = "true" *) wire ret_e = (bt_e.typ == BT_RET);
+  (* keep = "true" *) wire ret_o = (bt_o.typ == BT_RET);
+  (* keep = "true" *) wire tke = ha_e && hb_e && hc_e && go;
+  (* keep = "true" *) wire tko = ha_o && hb_o && hc_o && go;
   wire tw0 = b0 ? tko : tke;
   wire tw1 = !tw0 && (b0 ? tke : tko);
   wire tkn = tke || tko;
@@ -118,27 +129,38 @@ module ss2w_fetch
   logic [3:0] hcnt;                          // halfwords in the buffer
   logic [2:0] tcnt;                          // targets in the list
   wire accept = blk_v && !rdr && !irdr && (hcnt <= 4'd4) && (tcnt <= 3'd3);
+  assign go = accept && !nopred;
 
-  wire [31:3] tw0_te  = (ent0.typ == BT_RET) ? ras_te  : ent0.te,  tw1_te  = (ent1.typ == BT_RET) ? ras_te  : ent1.te;
   // Next block. Without a prediction (correction, own correction, the same block again, next
-  // 8 bytes) it follows from registers. Four select lines then choose between that, the
-  // entry of the even or odd word, and the return stack.
+  // 8 bytes) it follows from registers. A 2-bit select then chooses between that, the entry
+  // of the even or odd word (the earlier word wins) and the return stack. Every address has
+  // its own copy of the select.
   wire [31:1] cor   = rdr ? rdr_tgt : pc_a;
   wire        fix   = rdr || irdr;
   wire [28:0] n_ei  = fix ? evn(cor)  : accept ? hb1 : hb;
   wire [28:0] n_oi  = fix ? cor[31:3] : accept ? h1  : h;
-  wire use_e = accept && tke && (!b0 || !tko);         // the earlier word wins
-  wire use_o = accept && tko && ( b0 || !tke);
-  wire s_e = use_e && (bt_e.typ != BT_RET);
-  wire s_o = use_o && (bt_o.typ != BT_RET);
-  wire s_r = (use_e && bt_e.typ == BT_RET) || (use_o && bt_o.typ == BT_RET);
-  wire s_n = !(accept && tkn);
-  function automatic logic [28:0] pick(input logic e, o, r, n, input logic [28:0] ce, co, cr, cn);
-    pick = ({29{e}} & ce) | ({29{o}} & co) | ({29{r}} & cr) | ({29{n}} & cn);
+  wire [31:1] n_pc  = fix ? cor : accept ? {wa2, 1'b0} : pc_q;
+  function automatic logic [1:0] nsel(input logic te, input logic to, input logic odd, input logic re, input logic ro);
+    nsel = (te && !(odd && to)) ? (re ? 2'd3 : 2'd1) : to ? (ro ? 2'd3 : 2'd2) : 2'd0;
   endfunction
-  wire [28:0] ei = pick(s_e, s_o, s_r, s_n, bt_e.te,        bt_o.te,        ras_te,        n_ei);
-  wire [28:0] oi = pick(s_e, s_o, s_r, s_n, bt_e.tgt[31:3], bt_o.tgt[31:3], ras_top[31:3], n_oi);
-  wire [31:1] tw_tgt = s_r ? ras_top : s_e ? bt_e.tgt : bt_o.tgt;          // the target, if one is predicted
+  function automatic logic [28:0] pick(input logic [1:0] sel, input logic [28:0] cn, ce, co, cr);
+    unique case (sel)
+      2'd0:    pick = cn;
+      2'd1:    pick = ce;
+      2'd2:    pick = co;
+      default: pick = cr;
+    endcase
+  endfunction
+  (* keep = "true" *) wire [1:0] sel_ei = nsel(tke, tko, b0, ret_e, ret_o);
+  (* keep = "true" *) wire [1:0] sel_oi = nsel(tke, tko, b0, ret_e, ret_o);
+  (* keep = "true" *) wire [1:0] sel_be = nsel(tke, tko, b0, ret_e, ret_o);
+  (* keep = "true" *) wire [1:0] sel_bo = nsel(tke, tko, b0, ret_e, ret_o);
+  (* keep = "true" *) wire [1:0] sel_pc = nsel(tke, tko, b0, ret_e, ret_o);
+  wire [28:0] ei = pick(sel_ei, n_ei, bt_e.te,        bt_o.te,        ras_te);
+  wire [28:0] oi = pick(sel_oi, n_oi, bt_e.tgt[31:3], bt_o.tgt[31:3], ras_top[31:3]);
+  wire [31:1] pc_n;                                    // the target, if one is predicted
+  assign pc_n = {pick(sel_pc, n_pc[31:3], bt_e.tgt[31:3], bt_o.tgt[31:3], ras_top[31:3]),
+                 (sel_pc == 2'd0) ? n_pc[2:1] : (sel_pc == 2'd1) ? bt_e.tgt[2:1] : (sel_pc == 2'd2) ? bt_o.tgt[2:1] : ras_top[2:1]};
   assign imem_addr_e = {ei, 3'b000};
   assign imem_addr_o = {oi, 3'b100};
   always_ff @(posedge clk) begin
@@ -147,7 +169,7 @@ module ss2w_fetch
     end else if (ce) begin
       blk_v <= 1'b1;
       if (fix || accept) nopred <= irdr && !rdr;
-      pc_q  <= fix ? cor : !accept ? pc_q : tkn ? tw_tgt : {wa2, 1'b0};
+      pc_q  <= pc_n;
     end
   end
 
@@ -155,8 +177,8 @@ module ss2w_fetch
   logic [BHTW-1:0] ghist;
   // the history is mixed in before the selection, not behind it
   wire [28:0] gh = 29'(ghist);
-  wire [28:0] bix_ew = pick(s_e, s_o, s_r, s_n, bt_e.te ^ gh,        bt_o.te ^ gh,        ras_te ^ gh,        n_ei ^ gh);
-  wire [28:0] bix_ow = pick(s_e, s_o, s_r, s_n, bt_e.tgt[31:3] ^ gh, bt_o.tgt[31:3] ^ gh, ras_top[31:3] ^ gh, n_oi ^ gh);
+  wire [28:0] bix_ew = pick(sel_be, n_ei ^ gh, bt_e.te ^ gh,        bt_o.te ^ gh,        ras_te ^ gh);
+  wire [28:0] bix_ow = pick(sel_bo, n_oi ^ gh, bt_e.tgt[31:3] ^ gh, bt_o.tgt[31:3] ^ gh, ras_top[31:3] ^ gh);
   wire [BHTW-1:0] bix_e = bix_ew[BHTW-1:0], bix_o = bix_ow[BHTW-1:0];
   (* ram_style = "block" *) logic [EW-1:0] btb_e [0:(1<<BTB_BITS)-1];
   (* ram_style = "block" *) logic [EW-1:0] btb_o [0:(1<<BTB_BITS)-1];
@@ -311,14 +333,15 @@ module ss2w_fetch
         else if (push0) pc_a <= pc1;
       end
     end
-    // position j takes halfword j - hw_p + p0 of the block; what lies behind the end is overwritten
+    // Position j takes halfword j - hw_p + p0 of the block. There is room for a whole block, so
+    // what lies behind a predicted transfer is written too and overwritten by the next block.
     if (ce && accept) begin
       for (int j = 0; j < 8; j++) begin
         automatic logic [2:0] o = 3'(j) - hw_p;
-        automatic logic [2:0] s = o + {2'b00, p0};
-        if (o < nb) hb_m[j] <= bin[s[1:0]];
+        automatic logic [3:0] s = {1'b0, o} + {3'b000, p0};
+        if (s <= 4'd3) hb_m[j] <= bin[s[1:0]];
       end
-      tl[tl_w] <= tw_tgt;
+      tl[tl_w] <= pc_n;
     end
   end
 
@@ -330,18 +353,19 @@ module ss2w_fetch
   // the halfword after the call
   wire [31:1] f_link = (klast == 2'd0) ? {wa, 1'b1} : (klast == 2'd1) ? {wa1, 1'b0} : (klast == 2'd2) ? {wa1, 1'b1} : {wa2, 1'b0};
   wire [31:3] f_le   = (klast == 2'd0) ? hb : (klast == 2'd3) ? hb1 : h1;
+  logic      xnz;                            // xcnt is not 0
   wire [2:0] fbelow = fptr - 3'd2;
-  wire       xpop_ok = x_pop && !x_push && (xcnt != 4'd0);
+  wire       xpop_ok = x_pop && !x_push && xnz;
   wire [2:0] xptr_n  = x_push ? xptr + 3'd1 : xpop_ok ? xptr - 3'd1 : xptr;
   wire [3:0] xcnt_n  = x_push ? ((xcnt != 4'd8) ? xcnt + 4'd1 : xcnt) : xpop_ok ? xcnt - 4'd1 : xcnt;
-  wire [2:0] xtop    = xptr_n - 3'd1;
+  wire [2:0] xtop    = (x_pop && xnz) ? xptr - 3'd2 : xptr - 3'd1;       // read when x_push = 0
   always_ff @(posedge clk) begin
     if (ce && f_push) ras[fptr] <= {f_link, f_le};
     if (ce && x_push) ras[xptr] <= {x_link, evn(x_link)};
     if (rst) begin
-      fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; ras_top <= '0; ras_te <= '0;
+      fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; xnz <= 1'b0; ras_top <= '0; ras_te <= '0;
     end else if (ce) begin
-      xptr <= xptr_n; xcnt <= xcnt_n;
+      xptr <= xptr_n; xcnt <= xcnt_n; xnz <= (xcnt_n != 4'd0);
       if (rdr) begin
         // the correction and the report of the instruction that caused it arrive together
         fptr <= xptr_n; fcnt <= xcnt_n; {ras_top, ras_te} <= x_push ? {x_link, evn(x_link)} : ras[xtop];

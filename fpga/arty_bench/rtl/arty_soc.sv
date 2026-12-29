@@ -42,7 +42,7 @@ module arty_soc #(
   (* ram_style = "block" *) logic [31:0] imem_o [0:IMEM_WORDS/2-1];
   initial begin $readmemh(MEMFILE_EVEN, imem_e); $readmemh(MEMFILE_ODD, imem_o); end
   logic [31:0] de, dodd, dram_q, per_q;
-  logic [2:0]  sel_q;                 // what the data port read: 0 even, 1 odd, 2 DRAM, 3 device
+  logic [1:0]  sel_q;                 // what the data port read: 0 even, 1 odd, 2 DRAM, 3 device
   always_ff @(posedge clk) if (imem_en) ie   <= imem_e[imem_addr_e[IAW+1:3]];
   always_ff @(posedge clk) if (imem_en) io   <= imem_o[imem_addr_o[IAW+1:3]];
   always_ff @(posedge clk) de   <= imem_e[dmem_addr[IAW+1:3]];
@@ -90,10 +90,10 @@ module arty_soc #(
   end
 
   always_ff @(posedge clk) begin
-    sel_q <= dmem_addr[31] ? 3'd2 : (dmem_addr[28] || dmem_addr[29]) ? 3'd3 : {2'b00, dmem_addr[2]};
+    sel_q <= dmem_addr[31] ? 2'd2 : (dmem_addr[28] || dmem_addr[29]) ? 2'd3 : {1'b0, dmem_addr[2]};
     per_q <= dmem_addr[28] ? {31'd0, tx_status} : cycles;
   end
-  assign dmem_rdata = (sel_q == 3'd2) ? dram_q : (sel_q == 3'd3) ? per_q : (sel_q == 3'd1) ? dodd : de;
+  assign dmem_rdata = (sel_q == 2'd2) ? dram_q : (sel_q == 2'd3) ? per_q : (sel_q == 2'd1) ? dodd : de;
 
 `ifdef VERILATOR
   always @(posedge clk) if (!rst && tx_write && !tx_busy) $write("%c", wdata_q[7:0]);
