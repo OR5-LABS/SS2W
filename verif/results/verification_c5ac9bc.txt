@@ -37,6 +37,9 @@ and taken at once when enabled. Three seeds in four run with random interrupt li
   with random wait states, seeds 2000000..2001199: 12,000,187 instructions, 349,084 traps, 578,029 interrupts,
                                                2,016,549 as second of a pair, 0 differences
   total 24,000,391 instructions, 0 differences
+With programs that also call functions from several places, so that returns are predicted:
+  without wait states, seeds 3000000..3001199: 12,000,195 instructions, 357,282 traps, 536,144 interrupts, 0 differences
+  with random wait states, seeds 4000000..4001199: 12,000,183 instructions, 350,313 traps, 580,022 interrupts, 0 differences
 The fetch unit started an instruction again without prediction (signal irdr) in 27,660 and 54,500 cycles.
 Differences that are accepted, each counted and printed by the bench: mtvec.MODE reads 0 (direct mode only);
 a misaligned LR, SC or AMO raises the misaligned exception where Spike raises an access fault; SC fails

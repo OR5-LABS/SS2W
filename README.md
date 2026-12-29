@@ -79,7 +79,7 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 | Method | Result |
 | :--- | :--- |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
-| Random programs compared with Spike, interrupts included | 24,000,391 instructions, 0 differences |
+| Random programs compared with Spike, interrupts included | 48,000,769 instructions, 0 differences |
 | Upstream `riscv-tests` | 76 / 78; the other two test triggers and memory protection |
 | Debug halts at random moments | 370,720 halts, 0 failures |
 | Regression suite | 4 / 4 scripts |

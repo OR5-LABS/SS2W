@@ -9,7 +9,7 @@ All results below belong to RTL commit `c5ac9bc`, where nothing else is stated. 
 | :--- | :--- |
 | RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), with interrupts | **145 / 145** |
 | The same for the core built without interrupts (`IRQ_EN = 0`) | **145 / 145** |
-| Random programs compared with Spike | 24,000,391 instructions, 0 differences |
+| Random programs compared with Spike | 48,000,769 instructions, 0 differences |
 | Debug halts at random moments | 370,720 halts, 0 failures |
 | Upstream `riscv-tests` (`d11abcf`) | 76 / 78, the other two test features this core does not have |
 | Repository regression (`run_tests.sh`) | 4 / 4 scripts, also with Verilator 5.020 and GCC 13.2 |
@@ -75,6 +75,8 @@ they are produced, for every unit and both lanes.
 | :--- | :--- | ---: | :---: |
 | Seeds 1000000 to 1001199 | answers at once | 12,000,204 | 0 |
 | Seeds 2000000 to 2001199 | random wait states | 12,000,187 | 0 |
+| Seeds 3000000 to 3001199, with predicted returns | answers at once | 12,000,195 | 0 |
+| Seeds 4000000 to 4001199, with predicted returns | random wait states | 12,000,183 | 0 |
 
 An `SC.W` after another store of the same hart may fail in the core and succeed in Spike; the
 specification allows both, and the bench counts these cases.
@@ -82,7 +84,7 @@ specification allows both, and the bench counts these cases.
 Spike has no debug halts. `halt_stress` with 400 patterns of halts (370,720 halts) shows that none
 drops or repeats an instruction.
 
-The random programs seldom reach a *predicted* return. `ret_align` covers that: 150 generated
+The programs of the first two runs seldom reached a *predicted* return; those of the last two do. `ret_align` covers it too: 150 generated
 variants with 960 calls each pass.
 
 **Planted bugs.** 93 errors were put into copies of the RTL, one at a time: forwarding to every unit,
