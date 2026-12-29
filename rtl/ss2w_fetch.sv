@@ -281,13 +281,19 @@ module ss2w_fetch
   wire       have1 = (hcnt >= {1'b0, len01}) && ok1;
   wire       bad1  = !c1 && (c0 ? r[1].tk : r[2].tk);
 
-  // ---- queue: the two oldest instructions are always in ent[0] and ent[1] -------------
+  // ---- queue: a ring of four ----------------------------------------------------------
+  // What leaves is decided late, so it moves only the read positions. The entries are written
+  // whenever there is room. Every position has a copy for the instruction and one for the rest.
   qent_t      ent [0:3];
+  logic [1:0] e_w;                           // next entry to write
+  (* keep = "true" *) logic [1:0] e_r0i, e_r0x, e_r1i, e_r1x;
   logic [2:0] cnt;
   wire push0 = !rdr && !irdr && have0 && !bad0 && (cnt <= 3'd3);
   wire push1 = push0 && have1 && !bad1 && (cnt <= 3'd2);
-  assign q0 = ent[0];
-  assign q1 = ent[1];
+  always_comb begin
+    q0 = ent[e_r0x]; q0.instr = ent[e_r0i].instr;
+    q1 = ent[e_r1x]; q1.instr = ent[e_r1i].instr;
+  end
   assign q0_valid = (cnt != 3'd0);
   assign q1_valid = (cnt >= 3'd2);
   // addresses: the second instruction follows the first, or is the target of it
@@ -302,17 +308,17 @@ module ss2w_fetch
     n_i0 = '{instr: i0, pc: pc_a, comp: c0, ptaken: l0.tk, ptgt: tl0, bidx: l0.bidx, ctr: l0.ctr};
     n_i1 = '{instr: i1, pc: pc1,  comp: c1, ptaken: l1.tk, ptgt: pt1, bidx: l1.bidx, ctr: l1.ctr};
   end
-  // place i after 0, 1 or 2 instructions have left; the late signal pop selects last
-  function automatic qent_t place(input int i, input logic [2:0] c, input qent_t held, a, b);
-    place = (3'(i) < c) ? held : (3'(i) == c) ? a : b;
-  endfunction
   always_ff @(posedge clk) begin
-    if (rst || rdr) cnt <= 3'd0;
-    else if (ce)    cnt <= cnt + {2'b0, push0} + {2'b0, push1} - {1'b0, pop};
+    if (rst || rdr) begin
+      cnt <= 3'd0; e_w <= 2'd0; e_r0i <= 2'd0; e_r0x <= 2'd0; e_r1i <= 2'd1; e_r1x <= 2'd1;
+    end else if (ce) begin
+      cnt   <= cnt + {2'b0, push0} + {2'b0, push1} - {1'b0, pop};
+      e_w   <= e_w + {1'b0, push0} + {1'b0, push1};
+      e_r0i <= e_r0i + pop; e_r0x <= e_r0x + pop; e_r1i <= e_r1i + pop; e_r1x <= e_r1x + pop;
+    end
     if (ce) for (int i = 0; i < 4; i++)
-      ent[i] <= pop[1] ? place(i + 2, cnt, (i < 2) ? ent[(i + 2) & 3] : n_i0, n_i0, n_i1)
-              : pop[0] ? place(i + 1, cnt, (i < 3) ? ent[(i + 1) & 3] : n_i0, n_i0, n_i1)
-              :          place(i,     cnt, ent[i], n_i0, n_i1);
+      if (2'(i) == e_w) begin if (cnt <= 3'd3) ent[i] <= n_i0; end
+      else if (2'(i) == e_w + 2'd1 && cnt <= 3'd2) ent[i] <= n_i1;
   end
 
   // ---- buffer and list pointers ----------------------------------------------------------
