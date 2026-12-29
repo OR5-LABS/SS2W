@@ -51,13 +51,17 @@ module ss2w_fetch
   input  logic        x_push, x_pop,
   input  logic [31:1] x_link
 );
-  localparam int unsigned EW = 2 + 1 + 1 + BTB_TAG + 31;   // type, call, halfword, tag, target
+  // An address comes with the index of the even word to read for it (te, the word itself or
+  // the one after it), so that no adder lies between a prediction and the memories.
+  function automatic logic [31:3] evn(input logic [31:1] a); evn = a[31:3] + {28'd0, a[2]}; endfunction
+  localparam int unsigned EW = 2 + 1 + 1 + BTB_TAG + 31 + 29;   // type, call, halfword, tag, target, even index: 72 bits
   typedef struct packed {
     logic [1:0]         typ;
     logic               call;
     logic               hw;                 // the instruction starts in the upper half
     logic [BTB_TAG-1:0] tag;
     logic [31:1]        tgt;
+    logic [31:3]        te;
   } bent_t;
 
   // ---- current block ---------------------------------------------------------
@@ -131,8 +135,9 @@ module ss2w_fetch
   wire m0 = (ent0.typ != BT_NONE) && (ent0.tag == tag0);
   wire m1 = (ent1.typ != BT_NONE) && (ent1.tag == tag1);
 
-  logic [31:1] ras [0:7];
+  logic [59:0] ras [0:7];                    // {address, even index}
   logic [31:1] ras_top;
+  logic [31:3] ras_te;
   logic [2:0]  fptr, xptr;
   logic [3:0]  fcnt, xcnt;
   wire         ras_ok = (fcnt != 4'd0);
@@ -150,6 +155,8 @@ module ss2w_fetch
   wire t1 = hit1 && tk(entx.typ, ctrx, ras_ok);
   wire [31:1] tgt0 = (ent0.typ == BT_RET) ? ras_top : ent0.tgt;
   wire [31:1] tgt1 = (entx.typ == BT_RET) ? ras_top : entx.tgt;
+  wire [31:3] te0  = (ent0.typ == BT_RET) ? ras_te : ent0.te;
+  wire [31:3] te1  = (entx.typ == BT_RET) ? ras_te : entx.te;
 
   // ---- queue -------------------------------------------------------------------
   qent_t      ent [0:3];
@@ -159,6 +166,7 @@ module ss2w_fetch
   wire push1 = push0 && (cnt <= 3'd2) && avail1 && !t0;
   wire taken = push0 && (t0 || (push1 && t1));
   wire [31:1] ptgt = t0 ? tgt0 : tgt1;
+  wire [31:3] pte  = t0 ? te0 : te1;
   wire [1:0] wptr1 = wptr + 2'd1, rptr1 = rptr + 2'd1;
   assign q0 = ent[rptr];
   assign q1 = ent[rptr1];
@@ -186,17 +194,16 @@ module ss2w_fetch
   wire [2:0] n = push1 ? n1 : push0 ? n0 : {2'b00, p0};
   logic [31:1] pc_n;
   logic [28:0] ei, oi;                       // index of the even and of the odd word to read
-  wire [29:0] tw = ptgt[31:2];
-  wire [29:0] rw = rdr_tgt[31:2];
+  wire [28:0] hb = b0 ? h1 : h, hb1 = b0 ? h2 : h1;   // even index of the words wa and wa2; h1 is that of wa1
   always_comb begin
     if (rdr) begin
-      pc_n = rdr_tgt; oi = rw[29:1]; ei = rw[29:1] + {28'd0, rw[0]};
+      pc_n = rdr_tgt; oi = rdr_tgt[31:3]; ei = evn(rdr_tgt);
     end else if (taken) begin
-      pc_n = ptgt;    oi = tw[29:1]; ei = tw[29:1] + {28'd0, tw[0]};
+      pc_n = ptgt;    oi = ptgt[31:3];    ei = pte;
     end else unique case (n[2:1])
-      2'd0:    begin pc_n = {wa,  n[0]}; oi = h;            ei = b0 ? h1 : h;  end
+      2'd0:    begin pc_n = {wa,  n[0]}; oi = h;            ei = hb;           end
       2'd1:    begin pc_n = {wa1, n[0]}; oi = b0 ? h1 : h;  ei = h1;           end
-      default: begin pc_n = {wa2, 1'b0}; oi = h1;           ei = b0 ? h2 : h1; end
+      default: begin pc_n = {wa2, 1'b0}; oi = h1;           ei = hb1;          end
     endcase
   end
   assign imem_addr_e = {ei, 3'b000};
@@ -218,7 +225,7 @@ module ss2w_fetch
   wire        t_odd  = t_pc[2];
   wire [BTB_BITS-1:0] t_bix = t_pc[3 +: BTB_BITS];
   bent_t t_ent;
-  assign t_ent = '{typ: t_type, call: t_call, hw: t_pc[1], tag: t_pc[3 + BTB_BITS +: BTB_TAG], tgt: t_tgt};
+  assign t_ent = '{typ: t_type, call: t_call, hw: t_pc[1], tag: t_pc[3 + BTB_BITS +: BTB_TAG], tgt: t_tgt, te: evn(t_tgt)};
   wire        btb_we = ce && t_en && (t_taken || t_type == BT_NONE);
   wire        bht_we = ce && t_en && t_cond;
   wire [1:0]  ctr_n  = t_taken ? ((t_ctr == 2'b11) ? 2'b11 : t_ctr + 2'b01)
@@ -248,25 +255,27 @@ module ss2w_fetch
   wire f_push = (f_first && ent0.call) || (f_second && entx.call);
   wire f_pop  = ((f_first && ent0.typ == BT_RET) || (f_second && entx.typ == BT_RET)) && !f_push;
   wire [31:1] f_link = f_first ? pc1 : pc2;
+  wire [2:0]  nl     = f_first ? n0 : n1;
+  wire [31:3] f_le   = (nl[2:1] == 2'd0) ? hb : (nl[2:1] == 2'd1) ? h1 : hb1;
   wire [2:0] fbelow = fptr - 3'd2;
   wire       xpop_ok = x_pop && !x_push && (xcnt != 4'd0);
   wire [2:0] xptr_n  = x_push ? xptr + 3'd1 : xpop_ok ? xptr - 3'd1 : xptr;
   wire [3:0] xcnt_n  = x_push ? ((xcnt != 4'd8) ? xcnt + 4'd1 : xcnt) : xpop_ok ? xcnt - 4'd1 : xcnt;
   wire [2:0] xtop    = xptr_n - 3'd1;
   always_ff @(posedge clk) begin
-    if (ce && f_push) ras[fptr] <= f_link;
-    if (ce && x_push) ras[xptr] <= x_link;
+    if (ce && f_push) ras[fptr] <= {f_link, f_le};
+    if (ce && x_push) ras[xptr] <= {x_link, evn(x_link)};
     if (rst) begin
-      fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; ras_top <= '0;
+      fptr <= '0; fcnt <= '0; xptr <= '0; xcnt <= '0; ras_top <= '0; ras_te <= '0;
     end else if (ce) begin
       xptr <= xptr_n; xcnt <= xcnt_n;
       if (rdr) begin
         // the correction and the report of the instruction that caused it arrive together
-        fptr <= xptr_n; fcnt <= xcnt_n; ras_top <= x_push ? x_link : ras[xtop];
+        fptr <= xptr_n; fcnt <= xcnt_n; {ras_top, ras_te} <= x_push ? {x_link, evn(x_link)} : ras[xtop];
       end else if (f_push) begin
-        ras_top <= f_link; fptr <= fptr + 3'd1; if (fcnt != 4'd8) fcnt <= fcnt + 4'd1;
+        ras_top <= f_link; ras_te <= f_le; fptr <= fptr + 3'd1; if (fcnt != 4'd8) fcnt <= fcnt + 4'd1;
       end else if (f_pop) begin
-        ras_top <= ras[fbelow]; fptr <= fptr - 3'd1; fcnt <= fcnt - 4'd1;
+        {ras_top, ras_te} <= ras[fbelow]; fptr <= fptr - 3'd1; fcnt <= fcnt - 4'd1;
       end
     end
   end
