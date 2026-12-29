@@ -140,9 +140,6 @@ module ss2w_fetch
   wire [28:0] n_ei  = fix ? evn(cor)  : accept ? hb1 : hb;
   wire [28:0] n_oi  = fix ? cor[31:3] : accept ? h1  : h;
   wire [31:1] n_pc  = fix ? cor : accept ? {wa2, 1'b0} : pc_q;
-  function automatic logic [1:0] nsel(input logic te, input logic to, input logic odd, input logic re, input logic ro);
-    nsel = (te && !(odd && to)) ? (re ? 2'd3 : 2'd1) : to ? (ro ? 2'd3 : 2'd2) : 2'd0;
-  endfunction
   function automatic logic [28:0] pick(input logic [1:0] sel, input logic [28:0] cn, ce, co, cr);
     unique case (sel)
       2'd0:    pick = cn;
@@ -151,11 +148,12 @@ module ss2w_fetch
       default: pick = cr;
     endcase
   endfunction
-  (* keep = "true" *) wire [1:0] sel_ei = nsel(tke, tko, b0, ret_e, ret_o);
-  (* keep = "true" *) wire [1:0] sel_oi = nsel(tke, tko, b0, ret_e, ret_o);
-  (* keep = "true" *) wire [1:0] sel_be = nsel(tke, tko, b0, ret_e, ret_o);
-  (* keep = "true" *) wire [1:0] sel_bo = nsel(tke, tko, b0, ret_e, ret_o);
-  (* keep = "true" *) wire [1:0] sel_pc = nsel(tke, tko, b0, ret_e, ret_o);
+  wire [1:0] sel_ei, sel_oi, sel_be, sel_bo, sel_pc;
+  ss2w_nsel u_sel_ei (.te(tke), .to(tko), .odd(b0), .re(ret_e), .ro(ret_o), .sel(sel_ei));
+  ss2w_nsel u_sel_oi (.te(tke), .to(tko), .odd(b0), .re(ret_e), .ro(ret_o), .sel(sel_oi));
+  ss2w_nsel u_sel_be (.te(tke), .to(tko), .odd(b0), .re(ret_e), .ro(ret_o), .sel(sel_be));
+  ss2w_nsel u_sel_bo (.te(tke), .to(tko), .odd(b0), .re(ret_e), .ro(ret_o), .sel(sel_bo));
+  ss2w_nsel u_sel_pc (.te(tke), .to(tko), .odd(b0), .re(ret_e), .ro(ret_o), .sel(sel_pc));
   wire [28:0] ei = pick(sel_ei, n_ei, bt_e.te,        bt_o.te,        ras_te);
   wire [28:0] oi = pick(sel_oi, n_oi, bt_e.tgt[31:3], bt_o.tgt[31:3], ras_top[31:3]);
   wire [31:1] pc_n;                                    // the target, if one is predicted
@@ -384,4 +382,14 @@ module ss2w_fetch
       end
     end
   end
+endmodule
+
+// Source of the next fetch address: 0 no prediction, 1 entry of the even word, 2 entry of the
+// odd word, 3 return stack. A module, so that synthesis does not merge the copies again.
+(* keep_hierarchy = "yes" *)
+module ss2w_nsel (
+  input  logic te, to, odd, re, ro,
+  output logic [1:0] sel
+);
+  assign sel = (te && !(odd && to)) ? (re ? 2'd3 : 2'd1) : to ? (ro ? 2'd3 : 2'd2) : 2'd0;
 endmodule
