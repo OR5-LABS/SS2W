@@ -361,11 +361,12 @@ module ss2w_core
   function automatic logic [31:0] imm_u(input logic [31:0] i); imm_u = {i[31:12], 12'b0}; endfunction
   function automatic logic [31:0] imm_j(input logic [31:0] i); imm_j = {{11{i[31]}}, i[31], i[19:12], i[20], i[30:21], 1'b0}; endfunction
 
-  // target of a branch or JAL; opcode bit 3 tells them apart
-  wire [31:0] pcimmA = {q0.pc, 1'b0} + (q0.instr[3] ? imm_j(q0.instr) : imm_b(q0.instr));
-  wire [31:0] pcimmB = {q1.pc, 1'b0} + (q1.instr[3] ? imm_j(q1.instr) : imm_b(q1.instr));
-  wire [31:0] seqA   = {q0.pc, 1'b0} + (q0.comp ? 32'd2 : 32'd4);
-  wire [31:0] seqB   = {q1.pc, 1'b0} + (q1.comp ? 32'd2 : 32'd4);
+  // target of a branch or JAL; opcode bit 3 tells them apart. keep: both sums are complete
+  // before the late choice between A and B
+  (* keep = "true" *) wire [31:0] pcimmA = {q0.pc, 1'b0} + (q0.instr[3] ? imm_j(q0.instr) : imm_b(q0.instr));
+  (* keep = "true" *) wire [31:0] pcimmB = {q1.pc, 1'b0} + (q1.instr[3] ? imm_j(q1.instr) : imm_b(q1.instr));
+  (* keep = "true" *) wire [31:0] seqA   = {q0.pc, 1'b0} + (q0.comp ? 32'd2 : 32'd4);
+  (* keep = "true" *) wire [31:0] seqB   = {q1.pc, 1'b0} + (q1.comp ? 32'd2 : 32'd4);
   wire [31:0] bvalA  = is_link(q0.instr) ? seqA : is_upper(q0.instr) ? imm_u(q0.instr) : imm_i(q0.instr);
   wire [31:0] bvalB  = is_link(q1.instr) ? seqB : is_upper(q1.instr) ? imm_u(q1.instr) : imm_i(q1.instr);
 
@@ -624,7 +625,7 @@ module ss2w_core
   wire vI = vA && !take_irq;                            // an instruction, not an interrupt
   wire vB = issB;
   wire        d_mem_b  = !(memA || dA.amo);              // the address unit serves B
-  wire        d_cf_b   = !rcapA;
+  (* keep = "true" *) wire d_cf_b = !rcapA;            // its own copy, apart from the pairing
   wire        d_mul_b  = !dA.mul;
   wire [1:0]  d_selA_a = d_xs[0], d_selA_b = d_xs[1];
   wire [1:0]  d_selB_a = d_xs[2], d_selB_b = d_xs[3];

@@ -176,9 +176,10 @@ module ss2w_fetch
   // ---- predictor memories -------------------------------------------------------------
   logic [BHTW-1:0] ghist;
   // the history is mixed in before the selection, not behind it
-  wire [28:0] gh = 29'(ghist);
-  wire [28:0] bix_ew = pick(sel_be, n_ei ^ gh, bt_e.te ^ gh,        bt_o.te ^ gh,        ras_te ^ gh);
-  wire [28:0] bix_ow = pick(sel_bo, n_oi ^ gh, bt_e.tgt[31:3] ^ gh, bt_o.tgt[31:3] ^ gh, ras_top[31:3] ^ gh);
+  (* keep = "true" *) wire [BHTW-1:0] x_en = BHTW'(n_ei) ^ ghist, x_ee = BHTW'(bt_e.te) ^ ghist, x_eo = BHTW'(bt_o.te) ^ ghist, x_er = BHTW'(ras_te) ^ ghist;
+  (* keep = "true" *) wire [BHTW-1:0] x_on = BHTW'(n_oi) ^ ghist, x_oe = BHTW'(bt_e.tgt[31:3]) ^ ghist, x_oo = BHTW'(bt_o.tgt[31:3]) ^ ghist, x_or = BHTW'(ras_top[31:3]) ^ ghist;
+  wire [28:0] bix_ew = pick(sel_be, 29'(x_en), 29'(x_ee), 29'(x_eo), 29'(x_er));
+  wire [28:0] bix_ow = pick(sel_bo, 29'(x_on), 29'(x_oe), 29'(x_oo), 29'(x_or));
   wire [BHTW-1:0] bix_e = bix_ew[BHTW-1:0], bix_o = bix_ow[BHTW-1:0];
   (* ram_style = "block" *) logic [EW-1:0] btb_e [0:(1<<BTB_BITS)-1];
   (* ram_style = "block" *) logic [EW-1:0] btb_o [0:(1<<BTB_BITS)-1];
@@ -222,6 +223,7 @@ module ss2w_fetch
   // ==========================================================================
   typedef struct packed {
     logic [15:0]     d;
+    logic            sh;                    // bits 1:0 say: a 16-bit instruction, if one starts here
     logic            tk;                    // a taken transfer ends here
     logic [BHTW-1:0] bidx;
     logic [1:0]      ctr;
@@ -232,10 +234,10 @@ module ss2w_fetch
   wire [31:0]  w1 = b0 ? imem_rdata_e : imem_rdata_o;
   hent_t       bin [0:3];
   always_comb begin
-    bin[0] = '{d: w0[15:0],  tk: tkn && klast == 2'd0, bidx: bix0, ctr: ctr0};
-    bin[1] = '{d: w0[31:16], tk: tkn && klast == 2'd1, bidx: bix0, ctr: ctr0};
-    bin[2] = '{d: w1[15:0],  tk: tkn && klast == 2'd2, bidx: bix1, ctr: ctr1};
-    bin[3] = '{d: w1[31:16], tk: tkn && klast == 2'd3, bidx: bix1, ctr: ctr1};
+    bin[0] = '{d: w0[15:0], sh: (w0[1:0] != 2'b11),  tk: tkn && klast == 2'd0, bidx: bix0, ctr: ctr0};
+    bin[1] = '{d: w0[31:16], sh: (w0[17:16] != 2'b11), tk: tkn && klast == 2'd1, bidx: bix0, ctr: ctr0};
+    bin[2] = '{d: w1[15:0], sh: (w1[1:0] != 2'b11),  tk: tkn && klast == 2'd2, bidx: bix1, ctr: ctr1};
+    bin[3] = '{d: w1[31:16], sh: (w1[17:16] != 2'b11), tk: tkn && klast == 2'd3, bidx: bix1, ctr: ctr1};
   end
   wire [2:0] nb = accept ? {1'b0, klast} + 3'd1 - {2'b00, p0} : 3'd0;     // halfwords that go in
   logic [31:1] tl [0:3];
@@ -253,7 +255,7 @@ module ss2w_fetch
   hent_t r [0:3];
   always_comb for (int k = 0; k < 4; k++) r[k] = hb_m[hr_p + 3'(k)];
 
-  wire        c0 = (r[0].d[1:0] != 2'b11);
+  wire        c0 = r[0].sh;
   logic [31:0] e0; logic e0c, e0i;
   three_sipp_esr_rvc u_rvc0 (.instr16(r[0].d), .instr32(e0), .is_compressed(e0c), .decomp_illegal(e0i));
   wire [31:0] i0 = c0 ? ((e0i || zcb(r[0].d)) ? {16'd0, r[0].d} : e0) : {r[1].d, r[0].d};
@@ -262,7 +264,7 @@ module ss2w_fetch
   wire        bad0  = !c0 && r[0].tk && (hcnt != 4'd0);
 
   // the second one starts one or two halfwords later; both cases are prepared
-  wire        c1a = (r[1].d[1:0] != 2'b11), c1b = (r[2].d[1:0] != 2'b11);
+  wire        c1a = r[1].sh, c1b = r[2].sh;
   wire        c1  = c0 ? c1a : c1b;
   logic [31:0] i1; logic ok1;
   hent_t      l1; assign l1 = c0 ? (c1a ? r[1] : r[2]) : (c1b ? r[2] : r[3]);
@@ -297,8 +299,8 @@ module ss2w_fetch
   assign q0_valid = (cnt != 3'd0);
   assign q1_valid = (cnt >= 3'd2);
   // addresses: the second instruction follows the first, or is the target of it
-  wire [31:1] pa1 = pc_a + 31'd1, pa2 = pc_a + 31'd2, pa3 = pc_a + 31'd3, pa4 = pc_a + 31'd4;
-  wire [31:1] ta1 = tl0 + 31'd1, ta2 = tl0 + 31'd2;
+  (* keep = "true" *) wire [31:1] pa1 = pc_a + 31'd1, pa2 = pc_a + 31'd2, pa3 = pc_a + 31'd3, pa4 = pc_a + 31'd4;
+  (* keep = "true" *) wire [31:1] ta1 = tl0 + 31'd1, ta2 = tl0 + 31'd2;
   wire [31:1] pc1 = l0.tk ? tl0 : c0 ? pa1 : pa2;
   wire [31:1] pt1 = l0.tk ? tl1 : tl0;                 // predicted target of the second
   wire [31:1] pe1 = l0.tk ? (c1 ? ta1 : ta2) : (len01 == 3'd2) ? pa2 : (len01 == 3'd3) ? pa3 : pa4;
