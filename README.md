@@ -47,12 +47,12 @@ A compact dual-issue **RV32IMAC** core written in SystemVerilog, with no third-p
 
 ## Performance
 
-Measured on a Digilent Arty A7-100T at 25 MHz, code and data in on-chip block RAM, GCC 14.2.0. CoreMark uses the unmodified EEMBC sources and runs for more than 10 seconds; Dhrystone is built without inlining.
+Measured on a Digilent Arty A7-100T at 110 MHz, code and data in on-chip block RAM, GCC 14.2.0. CoreMark uses the unmodified EEMBC sources and runs for more than 10 seconds; Dhrystone is built without inlining.
 
-| Benchmark | Score | at 25 MHz |
+| Benchmark | Score | at 110 MHz |
 | :--- | :---: | :---: |
-| CoreMark, `rv32im` | **4.675 CoreMark/MHz** | 116.9 CoreMark |
-| Dhrystone 2.1 | **1.859 DMIPS/MHz** | 46.5 DMIPS |
+| CoreMark, `rv32im` | **5.285 CoreMark/MHz** | 581.4 CoreMark |
+| Dhrystone 2.1 | **2.381 DMIPS/MHz** | 261.9 DMIPS |
 
 Code and data are read with the normal one-cycle delay of block RAM.
 
@@ -66,11 +66,11 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 
 | | |
 | :--- | :---: |
-| Clock (timing met) | 25 MHz |
-| LUTs | 10,088 |
-| Registers | 2,813 |
-| DSP blocks | 12 |
-| Block RAM | 0 |
+| Clock (timing met) | 110 MHz |
+| LUTs | 8,361 |
+| Registers | 3,347 |
+| DSP blocks | 4 |
+| Block RAM | 2 of 36 Kbit and 2 of 18 Kbit, for the branch predictor |
 
 ---
 
@@ -79,8 +79,9 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 | Method | Result |
 | :--- | :--- |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
-| Random-instruction lockstep against a reference model | 2.6 million instructions, 0 mismatches |
+| Random programs compared with Spike, interrupts included | 24,000,391 instructions, 0 differences |
 | Upstream `riscv-tests` | 76 / 78; the other two test triggers and memory protection |
+| Debug halts at random moments | 370,720 halts, 0 failures |
 | Regression suite | 4 / 4 scripts |
 
 ---

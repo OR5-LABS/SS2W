@@ -1,11 +1,10 @@
 # SS2W benchmarks on the Digilent Arty A7-100T
 
 A minimal SoC around the core in this repository: 64 KB program and 32 KB data memory in block RAM,
-a cycle counter and a UART. The core expects read data in the same cycle as the address, so the
-block RAMs read on the falling clock edge.
+a cycle counter and a UART.
 
 ```bash
-./bench.sh -f 25            # CoreMark: firmware, bitstream, program, capture the board's report
+./bench.sh -f 110           # CoreMark: firmware, bitstream, program, capture the board's report
 ./bench.sh -b dhrystone     # Dhrystone 2.1
 
 sw/build.sh coremark -n 10 -o build/cm.mem && ./sim.sh build/cm.mem    # same SoC in Verilator, no board
@@ -19,3 +18,7 @@ Clocks: 10 to 120 MHz in steps of 5. CoreMark runs for more than 10 seconds, as 
 
 The CoreMark sources (`core_*.c`, `coremark.h`) are the unmodified EEMBC files; the build checks their MD5 sums.
 Only `sw/coremark/port/` is ours. CoreMark is (c) EEMBC; see [LICENSE.md](sw/coremark/LICENSE.md).
+
+At 110 MHz the timing is tight, and `build.tcl` can end a few hundredths of a nanosecond short. Then continue in
+its output directory: `vivado -mode batch -source <path>/scripts/polish.tcl -tclargs 110` reopens the routed design and
+works on the last failing paths. The published run was made this way.

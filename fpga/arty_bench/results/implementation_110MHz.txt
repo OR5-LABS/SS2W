@@ -1,0 +1,13 @@
+SS2W benchmark SoC, xc7a100tcsg324-1, Vivado 2023.2, 110 MHz, RTL c5ac9bc
+Built with build.tcl; the last failing paths were closed with polish.tcl.
+RESULT clk=110MHz WNS=0.135 WHS=0.035
+
+|    Instance    |       Module       | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
+| arty_top       |              (top) |       8416 |       8196 |     220 |    0 | 3514 |     26 |      2 |          4 |
+|     u_core     |          ss2w_core |       8361 |       8141 |     220 |    0 | 3347 |      2 |      2 |          4 |
+|       u_fetch  |         ss2w_fetch |       4752 |       4708 |      44 |    0 | 1287 |      2 |      2 |          0 |
+
+    WNS(ns)      TNS(ns)  TNS Failing Endpoints  TNS Total Endpoints      WHS(ns)      THS(ns)  THS Failing Endpoints  THS Total Endpoints     WPWS(ns)     TPWS(ns)  TPWS Failing Endpoints  TPWS Total Endpoints  
+    -------      -------  ---------------------  -------------------      -------      -------  ---------------------  -------------------     --------     --------  ----------------------  --------------------  
+      0.135        0.000                      0                10538        0.035        0.000                      0                10538        3.000        0.000                       0                  4015  
+All user specified timing constraints are met.
