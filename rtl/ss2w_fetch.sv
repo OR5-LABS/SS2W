@@ -101,7 +101,7 @@ module ss2w_fetch
   logic [31:3] ras_te;
   logic [2:0]  fptr, xptr;
   logic [3:0]  fcnt, xcnt;
-  (* keep = "true" *) wire ras_ok = (fcnt != 4'd0);
+  wire         ras_ok = (fcnt != 4'd0);
   function automatic logic tk(input logic [1:0] typ, input logic [1:0] ctr, input logic rok);
     tk = (typ == BT_JUMP) || (typ == BT_RET && rok) || (typ == BT_BRANCH && ctr[1]);
   endfunction
@@ -110,9 +110,7 @@ module ss2w_fetch
   // Of the first word only the part from the start of the block counts.
   wire go;                                   // the block is taken and may be predicted in
   localparam int unsigned TH = BTB_TAG / 2;
-  // keep: complete before the block RAM outputs arrive, so that hc_* is one level
-  (* keep = "true" *) wire ps_e = b0 || !p0;
-  (* keep = "true" *) wire ps_o = !b0 || !p0;
+  wire ps_e = b0 || !p0, ps_o = !b0 || !p0;
   (* keep = "true" *) wire ha_e = (bt_e.tag[TH-1:0] == tag_e_q[TH-1:0]);
   (* keep = "true" *) wire ha_o = (bt_o.tag[TH-1:0] == tag_o_q[TH-1:0]);
   (* keep = "true" *) wire hb_e = (bt_e.tag[BTB_TAG-1:TH] == tag_e_q[BTB_TAG-1:TH]);
