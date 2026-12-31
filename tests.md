@@ -91,15 +91,6 @@ Random programs run at the same time on the RTL and on Spike (`7d673bd`), the RI
 | 1094001 to 1094006, 1095001 to 1095006 | random wait states | 1,024 entries | 12,000,003 | 362,653 | 606,727 | 1,996,608 | 0 |
 | 96001 to 96004, 1096001 to 1096004 | both | 16 entries, 2-bit tag | 8,000,001 | | | | 0 |
 
-The version before, `c5ac9bc` (110 MHz), went through the same comparison:
-
-| Seeds | Memory | Configuration | Instructions | Differences |
-| :--- | :--- | :--- | ---: | :---: |
-| 1000000 to 1001199, 2000000 to 2001199 | both | default | 24,000,391 | 0 |
-| 3000000 to 3001199, 4000000 to 4001199 | both | default, more calls and returns | 24,000,378 | 0 |
-| 5000000 to 5000399, 6000000 to 6000399 | both | 16-entry target buffer, 1-bit tag | 8,000,118 | 0 |
-| 21000 to 21199 | wait states | `RVC_PAIR = 0` | 1,000,030 | 0 |
-
 Differences that the specification allows, each counted by the bench: `SC.W` fails after another store of the same hart; misaligned atomics raise the misaligned exception; `mtvec` has
 direct mode; `marchid`, `mcycle`, `mip` and the event counters have their own values.
 
@@ -247,12 +238,6 @@ counter of the SoC, and by the PC from the UART lines at the start and the end.
 CoreMark: `-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
 Dhrystone: `-O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
 
-| Version | Clock | CoreMark/MHz | DMIPS/MHz |
-| :--- | ---: | ---: | ---: |
-| `727f0d0`, five stages | 120 MHz | 5.285 | 2.381 |
-| `c5ac9bc`, five stages | 110 MHz | 5.285 | 2.381 |
-| `983c88f`, three stages | 25 MHz | 4.675 | 1.859 |
-
 ## 12. FPGA implementation
 
 AMD Vivado 2023.2, `xc7a100tcsg324-1`, 120 MHz, after place and route: setup slack +0.200 ns, hold slack +0.017 ns.
@@ -271,20 +256,7 @@ AMD Vivado 2023.2, `xc7a100tcsg324-1`, 120 MHz, after place and route: setup sla
 | Regression with the versions of the GitHub workflow, commit `0ba0c5f` | 5.020 | 13.2 | 4 / 4 scripts |
 | GitHub Actions, commit `74fa05b` | 5.020 | 13.2 | pass |
 
-## 14. Errors found and fixed
-
-| Error | Found by | Fixed in |
-| :--- | :--- | :--- |
-| A multiply or divide right after a misaligned load used an incomplete value | architecture tests, random programs | `983c88f` |
-| Reserved codes executed in the second lane, some in the first | architecture tests, random programs | `983c88f` |
-| Unknown CSRs and writes to read-only CSRs did not trap; CSRs kept bits that do not exist | architecture tests, random programs | `983c88f` |
-| `minstret` counted a pair as one instruction | architecture tests, random programs | `983c88f` |
-| Misaligned atomics did not trap; `WFI` and `c.slli` hints trapped | architecture tests, random programs | `983c88f` |
-| A debug halt lost a redirect or a waiting multiply or divide | random programs with halts | `983c88f` |
-| 16-bit codes of Zcb executed; `mtval` of illegal 16-bit codes was wrong | random programs against Spike | `8c705ca` |
-| `ECALL`, `EBREAK`, `MRET` and `WFI` with a register field that is not zero executed | random programs against Spike | `d22c697` |
-
-## 15. Reproducing the results
+## 14. Reproducing the results
 
 ```bash
 ./run_tests.sh                                    # sections 2 and 3

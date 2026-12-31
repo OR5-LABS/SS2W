@@ -1,7 +1,5 @@
 // ============================================================================
 // three_sipp_esr_pkg.sv — types and constants shared by several OR5 cores.
-//
-// The file comes from an early RV32IM version of 3-SIPP-ESR; the names are kept.
 // ============================================================================
 `ifndef THREE_SIPP_ESR_PKG_SV
 `define THREE_SIPP_ESR_PKG_SV
