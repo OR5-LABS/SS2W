@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-RTL under test: commit `727f0d0`; later commits change comments only. Simulator: Verilator 5.036. Compiler: GCC 14.2.0 for benchmarks, GCC 15.2.0 for the architecture tests.
+RTL under test: commit `727f0d0`; later commits change comments and the ID register `marchid`, which reads zero. Simulator: Verilator 5.036. Compiler: GCC 14.2.0 for benchmarks, GCC 15.2.0 for the architecture tests.
 
 | Test | What it checks | Amount | Result | Section |
 | :--- | :--- | :--- | :--- | :---: |

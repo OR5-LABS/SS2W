@@ -30,7 +30,7 @@ p.update({
     "TRAP_ON_UNIMPLEMENTED_CSR": True,
     "MISALIGNED_LDST": True, "MISALIGNED_LDST_EXCEPTION_PRIORITY": "low",
     "MISALIGNED_MAX_ATOMICITY_GRANULE_SIZE": 0, "MISALIGNED_SPLIT_STRATEGY": "custom",
-    "MARCHID_IMPLEMENTED": True, "ARCH_ID_VALUE": 0x41535452,
+    "MARCHID_IMPLEMENTED": False,
     "MIMPID_IMPLEMENTED": False, "WFI_FINITE": True,
     "HPM_COUNTER_EN": hpm, "HPM_EVENTS": [0, 1, 2, 3, 4, 5, 6],
     "MCOUNTINHIBIT_IMPLEMENTED": True, "COUNTINHIBIT_EN": [False] * 32,   # reads as zero
@@ -60,7 +60,7 @@ m = j["memory"]
 m["pmp"].update({"count": 0, "usable_count": 0})
 m["misaligned"]["exceptions"]["load_store"] = {"None": None}
 m["regions"][1]["attributes"]["misaligned_exceptions"]["load_store"] = {"None": None}
-j["platform"].update({"archid": 0x41535452, "impid": 0, "wfi_is_nop": True})
+j["platform"].update({"archid": 0, "impid": 0, "wfi_is_nop": True})
 for k in j["platform"]["interrupts"]["machine"].values(): k["supported"] = irq
 j["platform"]["reservation"].update({"reservation_set_size_exp": 2, "require_exact_reservation_addr": True,
                                      "invalidate_on_same_hart_store": True, "invalidate_on_xret": False})
