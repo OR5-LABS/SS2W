@@ -2,8 +2,8 @@
 // three_sipp_esr_csr.sv — Machine-mode CSR file with trap/MRET support.
 //
 // Single read port (combinational) + single write port (CSR instructions),
-// plus a trap interface used by the EX stage. Implements the minimal M-mode
-// register set needed to take ECALL/EBREAK/illegal traps and return via MRET.
+// plus a trap interface used by the EX stage. Implements the M-mode
+// register set for ECALL/EBREAK/illegal traps, interrupts and MRET.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 

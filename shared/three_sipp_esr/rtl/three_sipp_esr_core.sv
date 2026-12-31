@@ -7,10 +7,9 @@
 //   * Machine-mode traps: ECALL / EBREAK / illegal-instruction -> mtvec; MRET.
 //   * Combinational instruction + data memory ports (functional reference;
 //     the FPGA SoC wraps registered BRAM around these).
-//   * Retire trace port for golden-model co-simulation.
+//   * Retire trace port for co-simulation.
 //
-// Authored from scratch for the OR5 family. No code shared with five_sipp_es/
-// five_sipp_af — this is the clean, independently-verified baseline.
+// An early version of 3-SIPP-ESR.
 // ============================================================================
 `include "three_sipp_esr_pkg.sv"
 
@@ -18,12 +17,11 @@ module three_sipp_esr_core
   import three_sipp_esr_pkg::*;
 #(
   parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
-  // Dynamic branch prediction (gshare BHT + BTB). Default ON — verified
-  // ISA-correct: 51/51 official compliance, golden co-sim MATCH (142 retires),
-  // and ~19% fewer cycles on benchmark.c (111,086 -> 89,914). The predictor is
+  // Dynamic branch prediction (gshare BHT + BTB). Default ON.
+  // The predictor is
   // halfword-granular (pc[1] in the index) so RVC 4-byte branches at 2-byte-
   // aligned PCs can't alias a neighbouring compressed instruction into a false
-  // BTB hit. Set BPRED=0 for the static predict-not-taken baseline. See GAPS.md.
+  // BTB hit. Set BPRED=0 for the static predict-not-taken baseline.
   parameter bit              BPRED     = 1,
   parameter int unsigned     BHT_BITS  = 8,   // 2^8 = 256 2-bit counters
   parameter int unsigned     BTB_BITS  = 6,   // 2^6 = 64 direct-mapped entries
@@ -31,9 +29,8 @@ module three_sipp_esr_core
   // SECURE=1 adds User privilege mode (misa U) + an 8-region PMP (M/U memory
   // isolation on the 5-stage fetch + load/store paths) + RV32 'N' user-level
   // traps (ustatus/uie/utvec/uepc/ucause/utval/uscratch/uip + URET + medeleg
-  // delegation to U). Default 0 => the M-mode-only core is byte-identical, so
-  // official compliance (run.sh three_sipp_esr) is unchanged. See the SECURE overlay
-  // blocks in EX. Mirrors three_sipp_esr_core's verified M/U/N + PMP.
+  // delegation to U). Default 0 => M-mode only. See the SECURE overlay
+  // blocks in EX.
   parameter bit              SECURE    = 1'b0
 )(
   input  logic              clk,
@@ -406,7 +403,7 @@ module three_sipp_esr_core
   );
 
   // ---- RV32 'A' (atomics) inline decode (three_sipp_esr_decode left untouched, so
-  //      Three-SIPP-ESR/MIST-FE that share it are unaffected) --------------------------
+  //      other cores that share it are unaffected) --------------------------
   // AMO opcode 0101111, funct3=010 (word). funct5 = instr[31:27] selects the op;
   // LR needs rs2==0. The address is rs1 (no immediate). rd gets the old memory.
   wire        is_amo     = (opcode==7'b0101111) && (funct3==3'b010);
@@ -566,8 +563,7 @@ module three_sipp_esr_core
   wire  [XLEN-1:0] csr_file_rdata;         // read data from the shared three_sipp_esr_csr
   wire  [XLEN-1:0] trig_csr_rdata;         // read data from the local trigger unit
   logic [XLEN-1:0] csr_rdata;              // muxed: trigger CSRs override the file
-  // trigger CSRs are three_sipp_esr-local (kept OUT of the shared three_sipp_esr_csr so
-  // mist_es/three_sipp_esr/mist_fe elaborate byte-identically): 0x7A0..0x7A2, 0x7A4.
+  // trigger CSRs are three_sipp_esr-local (not in the shared three_sipp_esr_csr): 0x7A0..0x7A2, 0x7A4.
   wire  [11:0]     csr_addr_q = dbg_mode ? dbg_ar_regno : csr_raddr;
   wire             is_trig_csr = (csr_addr_q==12'h7A0)||(csr_addr_q==12'h7A1)||
                                  (csr_addr_q==12'h7A2)||(csr_addr_q==12'h7A4);

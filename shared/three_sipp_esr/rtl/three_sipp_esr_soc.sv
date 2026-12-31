@@ -1,5 +1,5 @@
 // ============================================================================
-// three_sipp_esr_soc.sv — Minimal SoC wrapper for simulation/bring-up.
+// three_sipp_esr_soc.sv — SoC wrapper for simulation/bring-up.
 //
 // Address map:
 //   0x0000_0000 .. : IMEM  (program, word array, combinational read)

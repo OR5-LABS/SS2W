@@ -1,5 +1,5 @@
 // ============================================================================
-// three_sipp_esr_uart.sv -- Three-SIPP-ESR-owned 8-N-1 UART (console).
+// three_sipp_esr_uart.sv -- 8-N-1 UART (console) of 3-SIPP-ESR.
 //
 // Word-addressed register map (the SoC presents word-aligned CPU accesses):
 //   0x0 W : tx data byte (writing pushes the byte to the TX shift register)
@@ -11,7 +11,7 @@
 //   0x8 RW: baud_div      (clocks per bit; low byte written each store)
 //
 // Simulation: writes to tx data ALSO $write the byte to stdout so the sim
-// transcript captures the console with no extra harness. This is a real
+// transcript captures the console with no extra harness. It is a
 // synthesizable shifter (start + 8 data + stop, LSB-first) for FPGA; the
 // $write is guarded translate_off / SIMULATION so it is sim-only.
 // ============================================================================

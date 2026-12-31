@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & run the SS2W RISC-V Debug-Module testbench (-DRISCV_DEBUG) under Verilator.
+# Build & run the SS2W debug port testbench (-DRISCV_DEBUG) under Verilator.
 set -euo pipefail
 cd "$(dirname "$0")"
 G=shared/three_sipp_esr/rtl

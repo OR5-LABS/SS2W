@@ -77,6 +77,15 @@ The instruction memory has to keep its output while `imem_en` is low, the data m
 | `MEM_STALL` | 0 | use the input `mem_stall` |
 | `BTB_BITS`, `BTB_TAG` | 9, 6 | index and tag bits of the target entries |
 
+## Memory map of the simulation SoC
+
+| Address | Use |
+|---|---|
+| `0x0000_0000` | instruction memory, 32 KB |
+| `0x8000_0000` | data memory, 32 KB |
+| `0x2000_0000` | `tohost`: result of a test program |
+| `0x2000_0010` | interrupt lines {external, software, timer} |
+
 ## Files
 
 ```

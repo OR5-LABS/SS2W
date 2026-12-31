@@ -1,13 +1,13 @@
 // ============================================================================
-// ss2w_core.sv - SS2W: RV32IMAC, two instructions per cycle, in order, four stages.
+// ss2w_core.sv - SS2W: RV32IMAC, up to two instructions per cycle, in order, five stages.
 //
-//   F : ss2w_fetch. Clocked instruction memory, two words per cycle, prediction, queue.
+//   F : ss2w_fetch, two stages (F1, F2). Clocked instruction memory, two words per cycle, prediction, queue.
 //   D : takes one or two instructions from the queue, reads the registers, decides where
 //       each operand comes from, computes pc-relative values.
 //   X : two ALUs, one address adder, one compare unit, one jump adder, multiplier inputs,
 //       CSRs and traps. The data memory gets its address here. Corrections of the fetch
-//       leave from a register (three lost cycles).
-//   W : load data and product arrive; both results are written to the register file.
+//       leave from a register (four lost cycles).
+//   W : load data and product arrive. The register file is written one cycle later, from registers.
 //
 // A pair is two neighbouring instructions (A older, B younger). Either can be a load, a
 // store, a branch or jump, or a multiply, with at most one of each kind in a pair and no
@@ -161,7 +161,7 @@ module ss2w_core
     dec.ecall  = sys0 && (i[31:20] == 12'h000);
     dec.ebreak = sys0 && (i[31:20] == 12'h001);
     dec.mret   = sys0 && (i[31:20] == 12'h302);
-    // a CSR this core does not have, or a write to a read-only one, is illegal; WFI (105) completes at once
+    // an access to a CSR that does not exist, or a write to a read-only one, is illegal; WFI (105) completes at once
     sys_ok = o_sys && ((f3 == 3'b000) ? (dec.ecall || dec.ebreak || dec.mret || (sys0 && i[31:20] == 12'h105))
                      : ((f3 != 3'b100) && csr_exists(i[31:20]) && !((f3[1:0] == 2'b01 || i[19:15] != 5'd0) && i[31:30] == 2'b11)));
     amo_ok = o_amo && (f3 == 3'b010) &&

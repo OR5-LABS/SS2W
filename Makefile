@@ -33,7 +33,7 @@ help:
 	@echo "Targets:"
 	@echo "  make sim        - Run baseline smoke test in Verilator"
 	@echo "  make test       - Run full regression suite (run_tests.sh)"
-	@echo "  make debug      - Run RISC-V Debug Module verification suite"
+	@echo "  make debug      - Run the debug port tests"
 	@echo "  make rvfi       - Run RISC-V Formal Interface trace verification"
 	@echo "  make directed   - Run the directed tests (sw/directed, needs a RISC-V GCC)"
 	@echo "  make clean      - Clean all build and simulation artifacts"

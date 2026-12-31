@@ -1,26 +1,27 @@
-# Verification and test report: SS2W
-
-SS2W is a dual-issue, in-order RV32IMAC core with Zicsr, Zifencei and Zicntr, machine mode only.
-All results below belong to RTL commit `727f0d0`, where nothing else is stated. Simulator: Verilator 5.036.
+# Test report: SS2W
 
 ## 1. Summary
 
-| Method | Result |
-| :--- | :--- |
-| RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference), with interrupts | **145 / 145** |
-| The same for the core built without interrupts (`IRQ_EN = 0`) | **145 / 145** |
-| Random programs compared with Spike | 24,000,007 instructions, 0 differences |
-| Debug halts at random moments | 370,498 halts, 0 failures |
-| Upstream `riscv-tests` (`d11abcf`) | 76 / 78, the other two test features this core does not have |
-| Repository regression (`run_tests.sh`) | 4 / 4 scripts, also with Verilator 5.020 and GCC 13.2 |
-| Planted bugs in the parts changed for 120 MHz | 36: 30 found by the random programs, 6 without a wrong result |
-| Planted bugs in the version before (`c5ac9bc`) | 93: 87 found by the random programs, 2 by a directed test, 4 without a wrong result |
-| CoreMark and Dhrystone on the Arty A7-100T | validated, 5.285 CoreMark/MHz and 2.381 DMIPS/MHz at 120 MHz |
+RTL under test: commit `727f0d0`; later commits change comments only. Simulator: Verilator 5.036. Compiler: GCC 14.2.0 for benchmarks, GCC 15.2.0 for the architecture tests.
+
+| Test | What it checks | Amount | Result | Section |
+| :--- | :--- | :--- | :--- | :---: |
+| Repository regression | All parts, short | 4 scripts | 4 / 4 | [2](#2-repository-regression) |
+| Directed tests | One subject per program | 16 programs | 16 / 16 | [3](#3-directed-tests) |
+| RISC-V architecture tests | Base instructions, CSRs, traps, interrupts | 145 programs, 2 configurations | 145 / 145 each | [4](#4-risc-v-architecture-tests) |
+| Random programs against Spike | Every retired instruction of both lanes | 24,000,007 instructions | 0 differences | [5](#5-random-programs-against-spike) |
+| The same with a small target buffer | Colliding predictor entries | 8,000,001 instructions | 0 differences | [5](#5-random-programs-against-spike) |
+| Upstream `riscv-tests` | Basic function of every instruction | 78 programs, 2 configurations | 76 / 78 each | [6](#6-upstream-riscv-tests) |
+| Debug halts | No instruction lost or repeated | 370,498 halts | 0 failures | [7](#7-debug-halts) |
+| Embench-IoT | Speed and results of 22 programs | 22 programs | score 1.638 | [8](#8-embench-iot) |
+| Instruction codes | Decoder, every 32-bit and 16-bit code | 2<sup>30</sup> + all 16-bit codes | 0 errors | [9](#9-all-instruction-codes) |
+| Planted bugs, parts changed for 120 MHz | Quality of the random comparison | 36 | 30 found, 6 without a wrong result | [10](#10-planted-bugs) |
+| Planted bugs, all parts, version `c5ac9bc` | Quality of the random comparison | 93 | 89 found, 4 without a wrong result | [10](#10-planted-bugs) |
+| CoreMark, Dhrystone on the board | Speed | 2 programs | validated | [11](#11-board) |
 
 ## 2. Repository regression
 
-`run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with
-`tests/expected.txt`.
+`run_tests.sh` compares the exit code and the number of PASS and FAIL lines of every script with [tests/expected.txt](tests/expected.txt).
 
 | Script | What it checks | PASS lines | Expected FAIL lines |
 | :--- | :--- | :---: | :---: |
@@ -29,7 +30,11 @@ All results below belong to RTL commit `727f0d0`, where nothing else is stated. 
 | `run_rvfi.sh` | Consistency of the retirement trace of both lanes | 2 | 0 |
 | `run_directed.sh` | One program for each defect found by the methods below, and interrupts | 16 | 0 |
 
-The directed programs in `sw/directed/`:
+All four scripts pass.
+
+## 3. Directed tests
+
+Programs in `sw/directed/`, run by `run_directed.sh`. All 16 pass.
 
 | Program | Checks |
 | :--- | :--- |
@@ -45,99 +50,247 @@ The directed programs in `sw/directed/`:
 | `wfi`, `hint` | `WFI` and the compressed HINT encodings are legal |
 | `halt_stress` | Debug halts at random moments neither drop nor repeat an instruction |
 
-## 3. RISC-V architecture tests
+## 4. RISC-V architecture tests
 
-Every test compares its results with values computed by the Sail RISC-V model.
+Suite: `riscv-arch-test` at `ff048d2`; every program compares its results with values computed by the Sail RISC-V model 0.17.1. Description of the core:
+[verif/act/mkconfig.py](verif/act/mkconfig.py). Two configurations: with interrupts (`IRQ_EN = 1`, default) and without.
+
+| Group | IRQ_EN = 1 | IRQ_EN = 0 |
+| :--- | :---: | :---: |
+| I | 39 / 39 | 39 / 39 |
+| M | 8 / 8 | 8 / 8 |
+| Zmmul | 4 / 4 | 4 / 4 |
+| Zaamo | 9 / 9 | 9 / 9 |
+| Zalrsc | 2 / 2 | 2 / 2 |
+| Zca | 26 / 26 | 26 / 26 |
+| Zicsr | 6 / 6 | 6 / 6 |
+| Zicntr | 2 / 2 | 2 / 2 |
+| Zifencei | 1 / 1 | 1 / 1 |
+| Exceptions | 7 / 7 | 7 / 7 |
+| Machine-mode CSRs and trap return (Sm) | 29 / 29 | 29 / 29 |
+| Interrupts | 12 / 12 | 12 / 12 |
+| **Total** | **145 / 145** | **145 / 145** |
+
+Setup: [verif/README.md](verif/README.md).
+
+## 5. Random programs against Spike
+
+Random programs run at the same time on the RTL and on Spike (`7d673bd`), the RISC-V reference simulator.
+
+| Item | Content |
+| :--- | :--- |
+| Compared for every instruction, both lanes in program order | Address, encoding, trap, register result, stored words, source registers, next address |
+| Compared after every cycle | `mstatus`, `mie`, `mtvec`, `mscratch`, `mepc`, `mcause`, `mtval`, `minstret` |
+| Compared for every program | Memory at the end |
+| Generator | Compressed code, misaligned accesses, atomics, traps, CSR accesses, codes that do not exist, self-modifying code with `FENCE.I`, calls and returns, values used directly after they are produced, for every unit and both lanes |
+| Interrupts | Timer, software and external at random; one seed in four without. An enabled interrupt has to be taken at once |
+
+| Seeds | Memory | Target buffer | Instructions | Traps | Interrupts | Second of a pair | Differences |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | :---: |
+| 94001 to 94006, 95001 to 95006 | answers at once | 1,024 entries | 12,000,004 | 366,603 | 377,999 | 2,239,524 | 0 |
+| 1094001 to 1094006, 1095001 to 1095006 | random wait states | 1,024 entries | 12,000,003 | 362,653 | 606,727 | 1,996,608 | 0 |
+| 96001 to 96004, 1096001 to 1096004 | both | 16 entries, 2-bit tag | 8,000,001 | | | | 0 |
+
+The version before, `c5ac9bc` (110 MHz), went through the same comparison:
+
+| Seeds | Memory | Configuration | Instructions | Differences |
+| :--- | :--- | :--- | ---: | :---: |
+| 1000000 to 1001199, 2000000 to 2001199 | both | default | 24,000,391 | 0 |
+| 3000000 to 3001199, 4000000 to 4001199 | both | default, more calls and returns | 24,000,378 | 0 |
+| 5000000 to 5000399, 6000000 to 6000399 | both | 16-entry target buffer, 1-bit tag | 8,000,118 | 0 |
+| 21000 to 21199 | wait states | `RVC_PAIR = 0` | 1,000,030 | 0 |
+
+Differences that the specification allows, each counted by the bench: `SC.W` fails after another store of the same hart; misaligned atomics raise the misaligned exception; `mtvec` has
+direct mode; `marchid`, `mcycle`, `mip` and the event counters have their own values.
+
+## 6. Upstream riscv-tests
+
+`riscv-tests` at `d11abcf`, with `IRQ_EN = 1` and `IRQ_EN = 0`, same result.
 
 | Group | Passed |
 | :--- | :---: |
-| I | 39 / 39 |
-| M, Zmmul | 12 / 12 |
-| Zaamo, Zalrsc | 11 / 11 |
-| Zca | 26 / 26 |
-| Zicsr, Zicntr, Zifencei | 9 / 9 |
-| Exceptions | 7 / 7 |
-| Machine-mode CSRs and trap return (Sm) | 29 / 29 |
-| Interrupts | 12 / 12 |
-| **Total** | **145 / 145** |
+| `rv32ui` | 43 / 43 |
+| `rv32um` | 8 / 8 |
+| `rv32ua` | 10 / 10 |
+| `rv32uc` | 1 / 1 |
+| `rv32mi` | 14 / 16 |
+| **Total** | **76 / 78** |
 
-Setup: [verif/](verif/). Full result: [verif/results/verification_727f0d0.txt](verif/results/verification_727f0d0.txt).
-
-## 4. Comparison with Spike
-
-Random programs run at the same time on the RTL and on Spike (`7d673bd`), the RISC-V reference
-simulator. Every retired instruction of both lanes is compared: address, encoding, trap, register
-result, stored words, next address; after every cycle also seven CSRs and `minstret`. The programs
-contain compressed code, misaligned accesses, atomics, traps, CSR accesses, interrupts, encodings
-that do not exist, self-modifying code with `FENCE.I`, and values that are used directly after
-they are produced, for every unit and both lanes.
-
-| Run | Memory | Instructions | Differences |
-| :--- | :--- | ---: | :---: |
-| Seeds 94001 to 94006, 95001 to 95006 | answers at once | 12,000,004 | 0 |
-| Seeds 1094001 to 1094006, 1095001 to 1095006 | random wait states | 12,000,003 | 0 |
-| Seeds 96001 to 96004, 1096001 to 1096004, very small target buffer | both | 8,000,001 | 0 |
-
-An `SC.W` after another store of the same hart may fail in the core and succeed in Spike; the
-specification allows both, and the bench counts these cases.
-
-Spike has no debug halts. `halt_stress` with 400 patterns of halts (370,498 halts) shows that none
-drops or repeats an instruction.
-
-The programs also reach predicted returns. `ret_align` covers those at every halfword position.
-
-**Planted bugs.** 36 errors were put into copies of the RTL, one at a time, all in the logic that changed for 120 MHz.
-The random programs found 30, one of them only with the very small target buffer. Six cannot give a wrong result: two
-change nothing, four only change predictions, which execute corrects. The version before went through the same with 93
-planted bugs in all parts of the core; those were not repeated. Lists with reasons:
-[this version](verif/results/verification_727f0d0.txt), [the one before](verif/results/verification_c5ac9bc.txt).
-
-## 5. Upstream riscv-tests
-
-76 of 78 pass (`rv32ui`, `rv32um`, `rv32ua`, `rv32uc`, `rv32mi`).
-
-| Test | Reason |
+| Program | Reason |
 | :--- | :--- |
-| `rv32mi/breakpoint` | Tests trigger registers, which this core does not have |
-| `rv32mi/pmpaddr` | Tests physical memory protection, which this core does not have |
+| `rv32mi/breakpoint` | Tests the trigger registers, an optional extension |
+| `rv32mi/pmpaddr` | Tests physical memory protection, an optional extension |
 
-## 6. Benchmarks on the board
+## 7. Debug halts
 
-Digilent Arty A7-100T at 120 MHz, code and data in on-chip block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`.
-CoreMark uses the unmodified EEMBC sources. Dhrystone 2.1 is built without inlining.
+`tb/tb_ss2w_halt.sv` halts and resumes the core at random moments while `halt_stress` runs: 200 rounds of an atomic increment, multiply, divide, call,
+trap and misaligned access with a checked result. 400 patterns, 370,498 halts, 0 failures.
 
-| Benchmark | Run | Cycles | Time from cycles | Time measured by the PC | Score |
-| :--- | :--- | ---: | ---: | ---: | :--- |
-| CoreMark 1.0 | 8,400 iterations, CRCs correct | 1,589,264,792 | 13.24 s | 13.25 s | **5.285 CoreMark/MHz** (634.3 CoreMark) |
-| Dhrystone 2.1 | 2,400,000 runs | 573,600,151 | 4.78 s | 4.78 s | **2.381 DMIPS/MHz** (285.8 DMIPS) |
+## 8. Embench-IoT
 
-The time measured by the PC is the interval between the UART lines printed at the start and at the
-end of the run.
+Simulation of the benchmark SoC, commit `74fa05b`, xPack GCC 14.2.0. Score: speed per MHz relative to the Cortex-M4 reference of Embench 1.0. Each program checks its own result.
 
-**Compiler options.** CoreMark: `-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`. Dhrystone: `-O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
+22 programs of the SpinalHDL fork (`bbb757d`), `rv32im`, `-O2 -mcmodel=medany -ffunction-sections`:
 
-The earlier core with three stages reached 4.675 CoreMark/MHz and 1.859 DMIPS/MHz at 25 MHz with the same programs.
+| Program | Instructions | Cycles | Instructions per cycle | Score |
+| :--- | ---: | ---: | ---: | ---: |
+| `aha-mont64` | 4,494,473 | 2,700,028 | 1.66 | 1.48 |
+| `crc32` | 4,179,484 | 2,961,210 | 1.41 | 1.35 |
+| `cubic` | 6,994,253 | 5,114,915 | 1.37 | 0.77 |
+| `edn` | 3,500,339 | 2,727,059 | 1.28 | 1.47 |
+| `huffbench` | 2,692,691 | 2,068,780 | 1.30 | 1.99 |
+| `matmult-int` | 3,183,422 | 2,817,409 | 1.13 | 1.41 |
+| `md5sum` | 2,706,814 | 1,744,272 | 1.55 | 2.29 |
+| `minver` | 4,727,568 | 3,441,058 | 1.37 | 1.16 |
+| `nbody` | 3,508,343 | 2,475,175 | 1.42 | 1.13 |
+| `nettle-aes` | 4,091,453 | 2,370,509 | 1.73 | 1.70 |
+| `nettle-sha256` | 4,052,756 | 2,370,424 | 1.71 | 1.69 |
+| `nsichneu` | 2,237,997 | 2,797,322 | 0.80 | 1.43 |
+| `picojpeg` | 3,863,313 | 2,770,159 | 1.39 | 1.45 |
+| `primecount` | 2,148,516 | 2,087,387 | 1.03 | 1.84 |
+| `qrduino` | 2,916,739 | 2,438,600 | 1.20 | 1.74 |
+| `sglib-combined` | 2,351,552 | 2,225,151 | 1.06 | 1.79 |
+| `slre` | 2,426,743 | 1,852,003 | 1.31 | 2.17 |
+| `st` | 4,076,430 | 2,877,151 | 1.42 | 1.42 |
+| `statemate` | 2,319,514 | 1,512,507 | 1.53 | 2.65 |
+| `tarfind` | 2,712,045 | 1,630,936 | 1.66 | 2.47 |
+| `ud` | 3,414,223 | 2,495,299 | 1.37 | 1.60 |
+| `wikisort` | 1,559,975 | 1,138,360 | 1.37 | 2.44 |
+| **Geometric mean** | | | | **1.638** |
 
-Logs: [fpga/arty_bench/results/](fpga/arty_bench/results/).
+The result of `md5sum` is checked against an independent digest, because its own check compares 32 bits with a 34-bit constant.
 
-## 7. FPGA implementation
+19 programs of release 1.0, geometric mean:
 
-AMD Vivado 2023.2, `xc7a100tcsg324-1`, after place and route, timing met: worst setup slack
-+0.200 ns, worst hold slack +0.017 ns at 120 MHz. Core only:
+| Options | `rv32im` | `rv32imac` |
+| :--- | :---: | :---: |
+| `-O2 -mcmodel=medany -ffunction-sections` | 1.568 | 1.507 |
+| `-O2 -ffunction-sections` | 1.576 | 1.506 |
+| `-O3 -ffunction-sections` | 1.768 | 1.694 |
+| options of the CoreMark run | 1.943 | 1.808 |
 
-| Resource | Used |
-| :--- | ---: |
-| LUTs | 7,831 (7,611 logic, 220 memory) |
-| Registers | 3,399 |
-| DSP blocks | 4 |
-| Block RAM | 2 x 36 Kbit, 2 x 18 Kbit |
+## 9. All instruction codes
 
-## 8. Reproducing the results
+Every 32-bit code and every 16-bit code goes through the decode logic; the illegal-instruction signal is compared with a reference made from
+`riscv-opcodes` and checked against Spike. Codes that wrongly execute: 0. Codes that wrongly trap: 0.
+
+## 10. Planted bugs
+
+One bug at a time in a copy of the RTL; the random programs of section 5 have to find it.
+
+### Parts changed for 120 MHz, RTL `727f0d0`
+
+| Bug | Found by |
+| :--- | :--- |
+| wrong-path A is not taken back | random programs |
+| wrong-path B valid | no wrong result: B needs A to commit, and A is cancelled as well |
+| wrong-path store reaches the memory | random programs |
+| B behind a wrong branch is not cancelled | random programs |
+| B is cancelled although the branch was B itself | random programs |
+| cancelled B still writes its register | random programs |
+| cancelled B counts in minstret | random programs |
+| second word of a load of A lost behind a wrong prediction | random programs, small target buffer |
+| CSR address not kept for the write | random programs |
+| CSR address changes during a memory wait | random programs |
+| atomic uses the wrong operand | random programs |
+| LR decoded as SC | random programs |
+| only SWAP and ADD treated as read-modify-write | random programs |
+| store data rotated the wrong way at offset 1 | random programs |
+| store data not rotated at offset 2 | random programs |
+| BLT/BGE compare unsigned | random programs |
+| BLTU/BGEU compare signed | random programs |
+| SLT adds instead of subtracting | random programs |
+| shift direction | random programs |
+| OR and AND not selected | random programs |
+| SLT gives 0 | random programs |
+| sign of LH from the wrong byte | random programs |
+| crossing LH: upper bytes from the first word instead of the sign | no wrong result: redundant mask: a halfword that crosses has one byte in the first word |
+| crossing load: first word lost | random programs |
+| product of B not taken | random programs |
+| LBU/LHU sign-extended | random programs |
+| queue: second instruction overwrites the oldest entry | random programs |
+| queue: a full queue overwrites its oldest entry | random programs |
+| queue: write position not reset by a correction | random programs |
+| queue: position of the second entry one step behind | random programs |
+| length of the first instruction from the wrong halfword | random programs |
+| buffer: last halfword of a block not written | random programs |
+| select: even word wins although the block starts at the odd word | no wrong result: changes a prediction only; X corrects it |
+| select: return in the odd word does not use the return stack | no wrong result: changes a prediction only; X corrects it |
+| half of the tag not compared | no wrong result: changes a prediction only; X corrects it |
+| return stack after a correction one entry off | no wrong result: changes a prediction only; X corrects it |
+
+30 found, 6 without a wrong result.
+
+### All parts, RTL `c5ac9bc`
+
+| Area | Planted | Found by random programs | Found by `ret_align` | No wrong result |
+| :--- | ---: | ---: | ---: | ---: |
+| Operand selection and bypasses | 44 | 44 | 0 | 0 |
+| Waiting and pairing | 12 | 12 | 0 | 0 |
+| Memory accesses, atomics, wait states | 9 | 9 | 0 | 0 |
+| Interrupts, CSRs, counters | 10 | 7 | 0 | 3 |
+| Fetch, prediction, corrections | 18 | 15 | 2 | 1 |
+| **Total** | **93** | **87** | **2** | **4** |
+
+**Negative controls.** `run_debug.sh` leaves out one debug write and has to fail; `run_rvfi.sh neg` corrupts one expectation of the trace checker.
+
+## 11. Board
+
+Digilent Arty A7-100T at 120 MHz, code and data in block RAM, xPack GCC 14.2.0, `-march=rv32im_zicsr`. The run is timed twice: by the cycle
+counter of the SoC, and by the PC from the UART lines at the start and the end.
+
+| Benchmark | Run | Cycles | Time | Time, PC | Check | Score |
+| :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+| CoreMark 1.0 | 8,400 iterations | 1,589,264,792 | 13.24 s | 13.25 s | CRCs correct | **5.285 CoreMark/MHz** (634.3 CoreMark) |
+| Dhrystone 2.1 | 2,400,000 runs | 573,600,151 | 4.78 s | 4.78 s | final values correct | **2.381 DMIPS/MHz** (285.8 DMIPS) |
+
+CoreMark: `-O3 -funroll-all-loops -finline-limit=10000 --param max-inline-insns-auto=200 -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
+Dhrystone: `-O3 -fno-inline -mbranch-cost=1 -fno-code-hoisting -fno-if-conversion2`.
+
+| Version | Clock | CoreMark/MHz | DMIPS/MHz |
+| :--- | ---: | ---: | ---: |
+| `727f0d0`, five stages | 120 MHz | 5.285 | 2.381 |
+| `c5ac9bc`, five stages | 110 MHz | 5.285 | 2.381 |
+| `983c88f`, three stages | 25 MHz | 4.675 | 1.859 |
+
+## 12. FPGA implementation
+
+AMD Vivado 2023.2, `xc7a100tcsg324-1`, 120 MHz, after place and route: setup slack +0.200 ns, hold slack +0.017 ns.
+
+| Part | LUTs | Registers | DSP blocks | Block RAM (36 Kb / 18 Kb) |
+| :--- | ---: | ---: | ---: | ---: |
+| **Core** | **7,831** (7,611 logic, 220 memory) | **3,399** | **4** | **2 / 2** |
+| of it: fetch and prediction | 4,156 | 1,289 | 0 | 2 / 2 |
+| Benchmark SoC with memories | 7,886 | 3,566 | 4 | 26 / 2 |
+
+## 13. Tool versions
+
+| Round | Verilator | GCC | Result |
+| :--- | :--- | :--- | :--- |
+| Main round, sections 2 to 10 | 5.036 | 14.2.0; architecture tests 15.2.0 | as above |
+| Regression with the versions of the GitHub workflow, commit `0ba0c5f` | 5.020 | 13.2 | 4 / 4 scripts |
+| GitHub Actions, commit `74fa05b` | 5.020 | 13.2 | pass |
+
+## 14. Errors found and fixed
+
+| Error | Found by | Fixed in |
+| :--- | :--- | :--- |
+| A multiply or divide right after a misaligned load used an incomplete value | architecture tests, random programs | `983c88f` |
+| Reserved codes executed in the second lane, some in the first | architecture tests, random programs | `983c88f` |
+| Unknown CSRs and writes to read-only CSRs did not trap; CSRs kept bits that do not exist | architecture tests, random programs | `983c88f` |
+| `minstret` counted a pair as one instruction | architecture tests, random programs | `983c88f` |
+| Misaligned atomics did not trap; `WFI` and `c.slli` hints trapped | architecture tests, random programs | `983c88f` |
+| A debug halt lost a redirect or a waiting multiply or divide | random programs with halts | `983c88f` |
+| 16-bit codes of Zcb executed; `mtval` of illegal 16-bit codes was wrong | random programs against Spike | `8c705ca` |
+| `ECALL`, `EBREAK`, `MRET` and `WFI` with a register field that is not zero executed | random programs against Spike | `d22c697` |
+
+## 15. Reproducing the results
 
 ```bash
-./run_tests.sh                                  # section 2, needs Verilator and a RISC-V GCC
-fpga/arty_bench/bench.sh -f 120                # CoreMark on the board
-fpga/arty_bench/bench.sh -b dhrystone -f 120   # Dhrystone on the board
+./run_tests.sh                                    # sections 2 and 3
+verif/spike/run.sh <spike source> <spike build> build/spike 94001 6 1000000   # section 5, without and with wait states
+fpga/arty_bench/bench.sh -f 120                   # CoreMark on the board
+fpga/arty_bench/bench.sh -b dhrystone -f 120      # Dhrystone on the board
 ```
 
-The architecture tests are described in [verif/README.md](verif/README.md).
+Architecture tests: [verif/README.md](verif/README.md).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-contained RV32IM golden ISA simulator for the OR5 family.
+"""Self-contained RV32IM instruction set simulator, used with cosim.py.
 
 Functional, per-instruction reference. Loads the same $readmemh image the RTL
 testbench runs and emits a retire trace in the exact format tb_three_sipp_esr.sv

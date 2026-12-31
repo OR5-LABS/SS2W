@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & run SS2W (dual-issue superscalar RV32IM). Usage: ./build.sh [sim|clean]
+# Build & run SS2W (dual-issue superscalar RV32IMAC). Usage: ./build.sh [sim|clean]
 set -euo pipefail
 cd "$(dirname "$0")"
 G=shared/three_sipp_esr/rtl; ACTION="${1:-sim}"

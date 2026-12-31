@@ -3,7 +3,7 @@
 // superscalar SS2W core. Compile with -DRISCV_FORMAL so ss2w_core exposes
 // its two RVFI channels (index 0 = lane A / older, index 1 = lane B / younger).
 //
-//   vvp sim/tb_ss2w_rvfi +IMEM=programs/build/smoke.hex
+//   sim/tb_ss2w_rvfi +IMEM=programs/build/smoke.hex
 //
 // Checks the core riscv-formal invariants over a real program run, walking the
 // two RVFI channels in program order (A then B) each cycle:

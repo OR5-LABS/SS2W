@@ -1,7 +1,7 @@
 // ============================================================================
-// tb_ss2w_debug.sv — self-checking RISC-V Debug-Module testbench for the
-// dual-issue superscalar SS2W core (drain-to-halt, no JTAG TAP: the TB drives
-// the core's dbg_* abstract-command port directly).
+// tb_ss2w_debug.sv — self-checking testbench for the debug port of the
+// dual-issue superscalar SS2W core (drain-to-halt). The TB drives its dbg_* port
+// directly.
 //
 // Sequence:
 //   1. Run a small program that computes x1 = 5 inside a delay loop.
@@ -12,7 +12,7 @@
 //   4. Abstract WRITE x1 = 0xABCD1234, then READ x1 back -> expect the new value.
 //   5. Resume. The program leaves the delay loop and executes `sw x1,0(x4)`,
 //      storing the DEBUG-WRITTEN x1 to memory. Check mem == 0xABCD1234.
-//      -> proves halt + read + write + resume all work end to end.
+//      -> checks halt + read + write + resume end to end.
 //
 // NEGATIVE CONTROL (NEG=1): SKIP the debug write. Then resume stores the
 // ORIGINAL x1 (=5), and the final memory check MUST FAIL — proving the

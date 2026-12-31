@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Co-simulation harness: diff the Three-SIPP-ESR RTL retire trace against the
-golden RV32IM ISA model, instruction by instruction.
+"""Co-simulation harness: diff the retire trace of an early 3-SIPP-ESR against the
+Python RV32IM model, instruction by instruction.
 
   python tools/cosim.py --hex three_sipp_esr/programs/build/smoke.hex \
       --sim three_sipp_esr/sim/tb_three_sipp_esr
 
-Exit code 0 = traces match (RTL is ISA-correct); non-zero = mismatch.
+Exit code 0 = traces match for this program; non-zero = mismatch.
 """
 import argparse, os, re, subprocess, sys
 
